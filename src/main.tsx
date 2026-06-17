@@ -1571,6 +1571,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   const [assetUseTarget, setAssetUseTarget] = React.useState(assetUseTargets[6].value);
   const [psdBusyId, setPsdBusyId] = React.useState('');
   const [psdStatus, setPsdStatus] = React.useState('');
+  const resultListRef = React.useRef<HTMLDivElement | null>(null);
   const imageCount = gallery.filter((item) => item.type === 'image').length;
   const videoCount = gallery.filter((item) => item.type === 'video').length;
   const textCount = gallery.filter((item) => item.type === 'text').length;
@@ -1664,8 +1665,17 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     sendAssetToModule(target.value, item);
     props.onSelectModule(target.moduleId);
   };
+  const handleAssetWheel = (event: React.WheelEvent<HTMLElement>) => {
+    const list = resultListRef.current;
+    if (!list) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (list.scrollHeight > list.clientHeight) {
+      list.scrollBy({ top: event.deltaY, behavior: 'auto' });
+    }
+  };
   return (
-    <aside className="right-panel">
+    <aside className="right-panel" onWheel={handleAssetWheel}>
       <div className="asset-head">
         <div>
           <span className="eyebrow">Asset Dock</span>
@@ -1717,7 +1727,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
         </button>
       </div>
       {psdStatus && <div className="status-box compact">{psdStatus}</div>}
-      <div className="result-list">
+      <div className="result-list" ref={resultListRef}>
         {gallery.length === 0 && (
           <div className="empty empty-assets">
             <b>还没有生成结果</b>

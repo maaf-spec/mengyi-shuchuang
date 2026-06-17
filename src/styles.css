@@ -615,8 +615,8 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
   border-bottom: 0;
   border-right: 0;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto auto auto auto minmax(0, 1fr);
   background: rgba(17,20,18,.92);
   min-height: 0;
   height: 100vh;
@@ -692,7 +692,7 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
   overflow-wrap: anywhere;
 }
 .right-panel > .status-box {
-  flex: 0 0 auto;
+  min-height: 0;
 }
 .asset-filter-row {
   display: grid;
@@ -739,10 +739,11 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
 }
 .result-list {
   min-height: 0;
-  flex: 1 1 auto;
+  height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  touch-action: pan-y;
   scrollbar-gutter: stable;
   padding: 12px;
   display: grid;
