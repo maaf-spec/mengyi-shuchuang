@@ -1,0 +1,7 @@
+dist-renderer
+/dist-electron
+/dist-portable
+node_modules
+.screenshots
+.DS_Store
+*.log

@@ -1,0 +1,347 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = process.cwd();
+const requiredFiles = [
+  'package.json',
+  'electron/main.ts',
+  'electron/preload.ts',
+  'src/main.tsx',
+  'src/prompts.ts',
+  'src/store.ts',
+  'src/types.ts',
+  'src/styles.css',
+  'scripts/make-portable.mjs',
+  'README.md'
+];
+
+const promptChecks = [
+  'GARMENT RETOUCHING & PRECISION FLATLAY TASK',
+  'INDOOR REALISTIC FASHION SHOOT TASK',
+  'OUTDOOR FASHION LOCATION SHOOT TASK',
+  'RETOUCH STUDIO COMMERCIAL EDIT TASK',
+  'Fashion bestseller extension task',
+  'FASHION COMMERCIAL POSTER DESIGN TASK',
+  'CRITICAL PRODUCT CONSISTENCY',
+  'GARMENT FIT & SILHOUETTE CONTROL',
+  'buildGarmentFitPrompt',
+  'MODEL / BODY CONTROL',
+  'MODEL / WEARING CONTROL',
+  'buildContentDesignPrompt',
+  'buildPlanningPrompt',
+  'planningPresets',
+  'buildPlanningPresetSlidePrompt',
+  'buildPlanningPresetDeckBrief',
+  '极简波西米亚',
+  'detailPresets',
+  'buildDetailPresetSlidePrompt',
+  'buildDetailPresetDeckBrief',
+  'buildDetailLongImageAnalysisPrompt',
+  '优雅黄金田野风',
+  '军绿复古学院风',
+  '羊毛绒感东方简雅',
+  '内衣运动高感科技',
+  '先锋街头全黑暗调',
+  'buildThinkingBrainPrompt',
+  'buildWorkspacePrompt',
+  'videoMasterCases',
+  'buildVideoMasterStoryboardPrompt',
+  'buildVideoMasterVideoPrompt',
+  'buildVideoFrameAnalysisPrompt',
+  'buildVideoProductAdaptPrompt',
+  '输出必须是一张',
+  'storyboard image'
+];
+
+const roadmapPromptChecks = [
+  'babyClothingCategories',
+  'babyAgeSizePresets',
+  'babySafetyChecklist',
+  'buildBabyClothingPrompt',
+  'buildPlatformListingPack',
+  'buildDeliveryGapReport',
+  'buildDetailBlockLibraryText',
+  'buildMainImageShotSpecText',
+  'buildConsistencyCheckText',
+  'buildSkuColorSizeMatrixText',
+  'buildArtMaterialReviewBoardText',
+  'buildChannelPublishingCalendarText'
+];
+
+const mainChecks = [
+  'endpointCandidates',
+  'requestJsonCandidates',
+  'parseSseResponseText',
+  'stream: false',
+  'generateImage',
+  'generateImageViaChatCompletions',
+  'usesChatImageGeneration',
+  'generateVideo',
+  'pollVideo',
+  'file:save',
+  'file:openProjectArchive',
+  'file:exportAssetPack',
+  'file:exportPsdAsset',
+  'realesrgan:upscale',
+  'vectorize:svg',
+  'video:download',
+  'video:pickVideos',
+  'video:mergeVideos',
+  'ffmpeg:check'
+];
+
+const rendererChecks = [
+  '室内实拍',
+  '室外拍摄',
+  '修图工作室',
+  '本地模特档案',
+  'modelProfiles',
+  'profile-library',
+  '模特参数',
+  '版型穿着控制',
+  '设计细节锁定',
+  'buildIndoorShootPrompt',
+  'buildOutdoorShootPrompt',
+  'buildRetouchStudioPrompt',
+  '本地工具',
+  'upscaleImage',
+  'vectorizeToSvg',
+  'mergeVideos',
+  'pickVideos',
+  'RuntimeBanner',
+  '配置诊断',
+  'buildSettingsSummary',
+  '接口配置存档',
+  'endpointProfiles',
+  'addEndpointProfile',
+  'removeEndpointProfile',
+  '保存当前配置',
+  '套用存档',
+  'endpoint-profile-card',
+  '本地项目归档',
+  '导出项目归档',
+  '导入项目归档',
+  'openProjectArchive',
+  '本地业务指令模板',
+  'PromptTemplatePanel',
+  'promptTemplates',
+  'removeGalleryItem',
+  'toggleGalleryFavorite',
+  'updateGalleryItemMeta',
+  'asset-meta-editor',
+  'asset-preview-modal',
+  'asset-action-btn',
+  '点击放大预览',
+  '保存到本地',
+  'sendAssetToModule',
+  'consumePendingAssetUses',
+  '引用到：',
+  '引用到当前选择的功能页',
+  '标签，用逗号分隔',
+  'buildAssetDeliveryManifest',
+  '导出交付清单',
+  '导出素材包',
+  'exportAssetPack',
+  'exportPsdAsset',
+  'CloudAtlas 本地资产交付清单',
+  '只看精选',
+  '标为精选',
+  '导入图片',
+  '本地导入图片',
+  '从资产库加入',
+  'asset-picker',
+  'asset-head-actions',
+  'asset-tools',
+  '视觉文案',
+  'copywritingTasks',
+  'buildCopywritingPrompt',
+  '内容设计',
+  'contentDesignTasks',
+  'buildContentDesignPrompt',
+  '详情页预设',
+  '分析长图生成预设',
+  '识别模板可编辑区',
+  '保存预设修改',
+  'detail-preset-editor',
+  '删除自定义预设',
+  '生成当前屏',
+  '拼接详情页长图',
+  'stitchDetailLongImage',
+  '详情页长图',
+  '企划大脑',
+  'planningTasks',
+  'planningPresets',
+  '生成当前企划页',
+  '批量生成全套',
+  'buildPlanningPrompt',
+  '思维大脑',
+  'thinkingTasks',
+  'buildThinkingBrainPrompt',
+  '元域工作台',
+  'workspaceTasks',
+  'buildWorkspacePrompt',
+  '本地商品/SKU档案库',
+  'skuProfiles',
+  'addSkuProfile',
+  'buildSkuProfileManifest',
+  'buildSkuProductionBrief',
+  'buildSkuProductionTaskPack',
+  'buildSkuChannelPlanPack',
+  'buildSkuDeliveryPackage',
+  'createSkuProductionKit',
+  '本地SKU业务底稿',
+  '生成业务底稿到资产库',
+  '生成SKU生产任务包',
+  '生成渠道发布计划包',
+  '生成完整SKU生产套件',
+  '导出SKU档案',
+  '导出SKU交付包',
+  '本地发布/渠道计划',
+  'channelPlans',
+  'addChannelPlan',
+  'buildChannelPlanManifest',
+  'buildChannelContentBrief',
+  '本地渠道内容底稿',
+  '生成渠道内容底稿到资产库',
+  '导出发布计划',
+  '本地生产任务看板',
+  'productionTasks',
+  'addProductionTask',
+  'buildProductionTaskManifest',
+  'buildProductionProgressReport',
+  '本地业务交付总检',
+  'buildBusinessDeliveryAuditReport',
+  '导出总检报告',
+  'business_delivery_audit',
+  '本地上新批次作战表',
+  'buildLaunchWaveReport',
+  '导出批次作战表',
+  'launch_wave',
+  '生成批次生产套件',
+  '导出任务清单',
+  '导出进度报告',
+  'grok-imagine-image-lite',
+  '视频大师案例',
+  'videoMasterCases',
+  '故事板网格',
+  '切割故事板',
+  '重绘选中分镜',
+  '用选中分镜生成视频',
+  'cutStoryboardIntoFrames',
+  '视频逐帧分析',
+  'AI 逐帧分析',
+  '生成商品适配方案',
+  'extractVideoFrames',
+  'module-keepalive-root'
+];
+
+const imageConstraintChecks = [
+  'ImageConstraintPanel',
+  'withImageConstraints',
+  '全局生图约束',
+  '颜色锁定',
+  '图案/印花锁定',
+  '结构件锁定',
+  '婴幼儿/童装安全',
+  'extraNegative',
+  'GLOBAL IMAGE GENERATION CONSTRAINTS'
+];
+
+const roadmapRendererChecks = [
+  'CommerceRoadmapModule',
+  'commerceFeatureOptions',
+  '婴幼儿服装专项模式',
+  '平台上架资料包',
+  '交付缺口检查',
+  '详情页区块库',
+  '主图规范 + 一致性检查',
+  'SKU颜色尺码矩阵',
+  '美工素材对照板',
+  '渠道发布日历',
+  '业务增强'
+];
+
+const preloadChecks = [
+  'openProjectArchive',
+  'exportAssetPack',
+  'exportPsdAsset',
+  'checkFfmpeg',
+  'pickVideos',
+  'mergeVideos',
+  'checkUpscaleEngine',
+  'upscaleImage',
+  'checkVectorizer',
+  'vectorizeToSvg'
+];
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function read(file) {
+  return fs.readFileSync(path.join(root, file), 'utf8');
+}
+
+for (const file of requiredFiles) {
+  assert(fs.existsSync(path.join(root, file)), `missing file: ${file}`);
+}
+
+const prompts = read('src/prompts.ts');
+for (const needle of promptChecks) {
+  assert(prompts.includes(needle), `missing prompt marker: ${needle}`);
+}
+for (const needle of roadmapPromptChecks) {
+  assert(prompts.includes(needle), `missing roadmap prompt marker: ${needle}`);
+}
+
+const main = read('electron/main.ts');
+for (const needle of mainChecks) {
+  assert(main.includes(needle), `missing main marker: ${needle}`);
+}
+
+const renderer = read('src/main.tsx');
+for (const needle of rendererChecks) {
+  assert(renderer.includes(needle), `missing renderer marker: ${needle}`);
+}
+for (const needle of imageConstraintChecks) {
+  assert(renderer.includes(needle), `missing image constraint marker: ${needle}`);
+}
+for (const needle of roadmapRendererChecks) {
+  assert(renderer.includes(needle), `missing roadmap renderer marker: ${needle}`);
+}
+
+const preload = read('electron/preload.ts');
+for (const needle of preloadChecks) {
+  assert(preload.includes(needle), `missing preload marker: ${needle}`);
+}
+
+const client = read('src/lib/client.ts');
+for (const needle of ['ensureCloudAtlasRuntime', 'createPreviewFallback', 'hasNativeRuntime']) {
+  assert(client.includes(needle), `missing client runtime marker: ${needle}`);
+}
+
+const store = read('src/store.ts');
+for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive']) {
+  assert(store.includes(needle), `missing store marker: ${needle}`);
+}
+for (const needle of ['imageConstraints', 'normalizeImageConstraints', 'lockConstruction', 'babySafety']) {
+  assert(store.includes(needle), `missing image constraint store marker: ${needle}`);
+}
+
+const viteConfig = read('vite.config.ts');
+assert(viteConfig.includes("base: './'"), 'vite base must be relative for Electron file:// builds');
+
+const pkg = JSON.parse(read('package.json'));
+for (const script of ['dev:web', 'dev', 'typecheck', 'build', 'start', 'make:portable']) {
+  assert(pkg.scripts?.[script], `missing npm script: ${script}`);
+}
+
+const rendererDist = path.join(root, 'dist-renderer/index.html');
+const electronDist = path.join(root, 'dist-electron/main.js');
+if (fs.existsSync(rendererDist) && fs.existsSync(electronDist)) {
+  console.log('dist: present');
+} else {
+  console.log('dist: not built yet');
+}
+
+console.log('selfcheck: ok');
