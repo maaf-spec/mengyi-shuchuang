@@ -90,15 +90,24 @@ export function assertEndpoint(endpoint: { apiKey: string; baseUrl: string; mode
   return null;
 }
 
-export function ratioToSize(ratio: Ratio): string {
-  const map: Record<Ratio, string> = {
-    '1:1': '1024x1024',
-    '3:4': '768x1024',
-    '4:3': '1024x768',
-    '9:16': '576x1024',
-    '16:9': '1024x576'
+export function ratioToSize(ratio: Ratio, resolution: string = '1K'): string {
+  const longEdgeMap: Record<string, number> = {
+    '720P': 720,
+    '1080P': 1080,
+    '1K': 1024,
+    '2K': 2048,
+    '4K': 4096
   };
-  return map[ratio];
+  const longEdge = longEdgeMap[resolution] || 1024;
+  const dimensions: Record<Ratio, [number, number]> = {
+    '1:1': [longEdge, longEdge],
+    '3:4': [Math.round(longEdge * 3 / 4), longEdge],
+    '4:3': [longEdge, Math.round(longEdge * 3 / 4)],
+    '9:16': [Math.round(longEdge * 9 / 16), longEdge],
+    '16:9': [longEdge, Math.round(longEdge * 9 / 16)]
+  };
+  const [width, height] = dimensions[ratio];
+  return `${width}x${height}`;
 }
 
 export function downloadGalleryItem(dataUrl: string | undefined, filename: string): void {

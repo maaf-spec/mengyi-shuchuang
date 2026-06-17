@@ -355,6 +355,13 @@ function usesChatImageGeneration(model: string, params: any): boolean {
   return Boolean(params.forceChatCompletions || normalized.includes('grok-imagine') || normalized.includes('grok-image'));
 }
 
+function normalizedImageQuality(params: any): string | undefined {
+  const value = String(params.resolution || params.quality || '').toUpperCase();
+  if (value === '2K' || value === '4K') return 'hd';
+  if (value === '1080P') return 'hd';
+  return params.quality;
+}
+
 async function generateImageViaChatCompletions(params: any, headers: Record<string, string>, prompt: string, referenceImages: string[], model: string): Promise<any> {
   const data = await requestJsonCandidates(endpointCandidates(params.baseUrl, ['/v1/chat/completions', '/chat/completions', '/api/v1/chat/completions']), () => ({
     method: 'POST',
@@ -366,8 +373,9 @@ async function generateImageViaChatCompletions(params: any, headers: Record<stri
       stream: false,
       temperature: params.temperature ?? 0.7,
       response_format: params.responseFormat,
-      size: params.aspectRatio || params.size,
+      size: params.size || params.aspectRatio,
       resolution: params.resolution,
+      quality: normalizedImageQuality(params),
       thinking: params.thinkingMode
     })
   }));
@@ -399,6 +407,7 @@ async function generateImage(params: any): Promise<any> {
       n: params.n || 1,
       size: params.size || params.aspectRatio,
       resolution: params.resolution,
+      quality: normalizedImageQuality(params),
       response_format: 'b64_json',
       thinking: params.thinkingMode
     })
@@ -425,7 +434,8 @@ async function editImage(params: any): Promise<any> {
       background: params.background,
       output_format: params.outputFormat,
       resolution: params.resolution,
-      size: params.aspectRatio,
+      size: params.size || params.aspectRatio,
+      quality: normalizedImageQuality(params),
       thinking: params.thinkingMode
     })
   }));

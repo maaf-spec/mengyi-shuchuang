@@ -741,7 +741,7 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
   border-right: 0;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   background: rgba(17,20,18,.92);
   min-height: 0;
   height: 100%;
@@ -864,6 +864,7 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
 }
 .result-list {
   min-height: 0;
+  max-height: 100%;
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
@@ -903,17 +904,32 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
 .result-card { border: 1px solid var(--line); background: #14161a; border-radius: 8px; overflow: hidden; }
 .asset-preview-trigger {
   width: 100%;
+  height: clamp(160px, 24vw, 320px);
   padding: 0;
   border: 0;
   background: #090a0c;
   cursor: zoom-in;
-  display: block;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
 }
 .asset-preview-trigger:hover img,
 .asset-preview-trigger:hover video {
   filter: brightness(1.06);
 }
-.result-card img, .result-card video { width: 100%; display: block; max-height: 360px; object-fit: contain; background: #090a0c; }
+.result-card img,
+.result-card video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #090a0c;
+}
+.result-card > img,
+.result-card > video {
+  height: auto;
+  max-height: 360px;
+}
 .result-card pre { white-space: pre-wrap; padding: 12px; margin: 0; color: var(--muted); }
 .asset-card-note {
   display: grid;

@@ -1892,7 +1892,7 @@ async function runImageGeneration(args: {
     prompt: finalPrompt,
     referenceImages: args.images.map((img) => img.dataUrl),
     aspectRatio: args.ratio,
-    size: ratioToSize(args.ratio),
+    size: ratioToSize(args.ratio, args.settings.imageResolution),
     resolution: args.settings.imageResolution,
     thinkingMode: args.settings.thinkingMode
   });
@@ -2263,7 +2263,7 @@ function FlatlayModule() {
       prompt: finalPrompt,
       referenceImages: images.map((img) => img.dataUrl),
       aspectRatio: ratio,
-      size: ratioToSize(ratio),
+      size: ratioToSize(ratio, settings.imageResolution),
       resolution: settings.imageResolution,
       thinkingMode: settings.thinkingMode
     });
@@ -2533,7 +2533,7 @@ function DesignerModule() {
       imageData: images[0]?.dataUrl,
       referenceImages: images.map((img) => img.dataUrl),
       aspectRatio: outputRatio,
-      size: ratioToSize(outputRatio),
+      size: ratioToSize(outputRatio, settings.imageResolution),
       resolution: settings.imageResolution,
       thinkingMode: task === 'extract11' ? 'High' : settings.thinkingMode,
       background: 'opaque',
@@ -2587,7 +2587,7 @@ function PosterModule() {
       prompt: finalPrompt,
       referenceImages: images.map((img) => img.dataUrl),
       aspectRatio: ratio,
-      size: ratioToSize(ratio),
+      size: ratioToSize(ratio, settings.imageResolution),
       resolution: settings.imageResolution,
       thinkingMode: settings.thinkingMode
     });
@@ -2781,7 +2781,7 @@ function DetailModule() {
         prompt: finalPrompt,
         referenceImages: images.map((img) => img.dataUrl),
         aspectRatio: ratio,
-        size: ratioToSize(ratio),
+        size: ratioToSize(ratio, settings.imageResolution),
         resolution: settings.imageResolution,
         thinkingMode: settings.thinkingMode
       });
@@ -3272,7 +3272,7 @@ function PlanningBrainModule() {
         prompt: finalPrompt,
         referenceImages: images.map((img) => img.dataUrl),
         aspectRatio: '16:9',
-        size: ratioToSize('16:9'),
+        size: ratioToSize('16:9', settings.imageResolution),
         resolution: settings.imageResolution,
         thinkingMode: settings.thinkingMode
       });
@@ -4550,7 +4550,7 @@ function VideoModule() {
         prompt: finalPrompt,
         referenceImages: images.map((img) => img.dataUrl),
         aspectRatio: ratio,
-        size: ratioToSize(ratio),
+        size: ratioToSize(ratio, settings.imageResolution),
         resolution: settings.imageResolution,
         thinkingMode: settings.thinkingMode
       });
@@ -4617,7 +4617,7 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
         prompt: finalPrompt,
         referenceImages: [selectedFrame.dataUrl, ...images.map((img) => img.dataUrl)],
         aspectRatio: ratio,
-        size: ratioToSize(ratio),
+        size: ratioToSize(ratio, settings.imageResolution),
         resolution: settings.imageResolution,
         thinkingMode: settings.thinkingMode
       });
