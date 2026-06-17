@@ -9,12 +9,16 @@ import {
   Download,
   Eraser,
   Film,
+  GripVertical,
   House,
   ImagePlus,
   LayoutDashboard,
   Layers,
+  Menu,
   Network,
   PackageCheck,
+  PanelRightClose,
+  PanelRightOpen,
   PenLine,
   PersonStanding,
   Scissors,
@@ -2081,6 +2085,42 @@ function RuntimeBanner() {
       <AlertTriangle size={16} />
       <span>当前是浏览器预览模式：可检查界面和提示词，文件选择、本地工具、模型生成请用 Electron 完整模式运行。</span>
     </div>
+  );
+}
+
+function AppTopBar(props: {
+  active: ModuleId;
+  sidebarCollapsed: boolean;
+  assetPanelCollapsed: boolean;
+  onToggleSidebar: () => void;
+  onToggleAssetPanel: () => void;
+}) {
+  const gallery = useAppStore((state) => state.gallery);
+  const settings = useAppStore((state) => state.settings);
+  const meta = moduleMeta[props.active];
+  const endpointReady = [settings.image, settings.vision, settings.video]
+    .filter((endpoint) => endpoint.apiKey.trim() && endpoint.baseUrl.trim() && endpoint.model.trim()).length;
+  return (
+    <header className="app-topbar">
+      <div className="topbar-left">
+        <button className="icon-btn topbar-toggle" type="button" title={props.sidebarCollapsed ? '展开模块导航' : '收起模块导航'} onClick={props.onToggleSidebar}>
+          <Menu size={18} />
+        </button>
+        <div className="topbar-title">
+          <span className="eyebrow">CloudAtlas Business Lite</span>
+          <strong>{meta.headline}</strong>
+        </div>
+      </div>
+      <div className="topbar-status">
+        <span>{modules.find((item) => item.id === props.active)?.label || '模块'}</span>
+        <span>{gallery.length} 素材</span>
+        <span>{endpointReady}/3 模型</span>
+        <button className="asset-dock-toggle" type="button" onClick={props.onToggleAssetPanel}>
+          {props.assetPanelCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
+          {props.assetPanelCollapsed ? '展开资产库' : '收起资产库'}
+        </button>
+      </div>
+    </header>
   );
 }
 
@@ -5139,6 +5179,8 @@ function SettingsModule() {
 
 function App() {
   const [active, setActive] = React.useState<ModuleId>('home');
+  const layout = useAppStore((state) => state.layout);
+  const updateLayout = useAppStore((state) => state.updateLayout);
   const moduleViews = React.useMemo<Array<{ id: ModuleId; node: React.ReactNode }>>(() => [
     { id: 'home', node: <HomeModule onSelect={setActive} /> },
     { id: 'flatlay', node: <FlatlayModule /> },
@@ -5158,9 +5200,37 @@ function App() {
     { id: 'tools', node: <ToolsModule /> },
     { id: 'settings', node: <SettingsModule /> }
   ], []);
+  const shellStyle = {
+    '--asset-panel-width': `${layout.assetPanelWidth}px`
+  } as React.CSSProperties;
+  const startAssetResize = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = layout.assetPanelWidth;
+    const move = (moveEvent: PointerEvent) => {
+      const nextWidth = Math.min(620, Math.max(280, startWidth - (moveEvent.clientX - startX)));
+      updateLayout({ assetPanelWidth: nextWidth });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
 
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell ${layout.sidebarCollapsed ? 'sidebar-collapsed' : ''} ${layout.assetPanelCollapsed ? 'asset-panel-collapsed' : ''}`}
+      style={shellStyle}
+    >
+      <AppTopBar
+        active={active}
+        sidebarCollapsed={layout.sidebarCollapsed}
+        assetPanelCollapsed={layout.assetPanelCollapsed}
+        onToggleSidebar={() => updateLayout({ sidebarCollapsed: !layout.sidebarCollapsed })}
+        onToggleAssetPanel={() => updateLayout({ assetPanelCollapsed: !layout.assetPanelCollapsed })}
+      />
       <nav className="sidebar">
         <div className="brand">
           <Sparkles size={22} />
@@ -5169,8 +5239,8 @@ function App() {
         {modules.map((item) => {
           const Icon = item.icon;
           return (
-            <button key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`} type="button" onClick={() => setActive(item.id)}>
-              <Icon size={18} />{item.label}
+            <button key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`} type="button" title={item.label} onClick={() => setActive(item.id)}>
+              <Icon size={18} /><span>{item.label}</span>
             </button>
           );
         })}
@@ -5186,6 +5256,9 @@ function App() {
           ))}
         </div>
       </main>
+      <button className="asset-resizer" type="button" title="拖拽调整资产库宽度" onPointerDown={startAssetResize}>
+        <GripVertical size={16} />
+      </button>
       <ResultPanel onSelectModule={setActive} />
     </div>
   );

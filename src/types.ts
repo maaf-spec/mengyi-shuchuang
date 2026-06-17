@@ -28,6 +28,12 @@ export interface ImageConstraintSettings {
   extraNegative: string;
 }
 
+export interface LayoutPreferences {
+  sidebarCollapsed: boolean;
+  assetPanelCollapsed: boolean;
+  assetPanelWidth: number;
+}
+
 export interface UploadedImage {
   id: string;
   filename: string;

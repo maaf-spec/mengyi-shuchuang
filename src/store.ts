@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask } from './types';
+import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LayoutPreferences, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask } from './types';
 import type { DetailPreset } from './prompts';
 
 const defaultSettings: AppSettings = {
@@ -73,8 +73,24 @@ const builtInModelProfiles: LocalModelProfile[] = [
   }
 ];
 
+const defaultLayoutPreferences: LayoutPreferences = {
+  sidebarCollapsed: false,
+  assetPanelCollapsed: false,
+  assetPanelWidth: 360
+};
+
+function normalizeLayoutPreferences(value: Partial<LayoutPreferences> | undefined): LayoutPreferences {
+  const width = Number(value?.assetPanelWidth ?? defaultLayoutPreferences.assetPanelWidth);
+  return {
+    sidebarCollapsed: value?.sidebarCollapsed ?? defaultLayoutPreferences.sidebarCollapsed,
+    assetPanelCollapsed: value?.assetPanelCollapsed ?? defaultLayoutPreferences.assetPanelCollapsed,
+    assetPanelWidth: Math.min(620, Math.max(280, Number.isFinite(width) ? width : defaultLayoutPreferences.assetPanelWidth))
+  };
+}
+
 interface AppState {
   settings: AppSettings;
+  layout: LayoutPreferences;
   gallery: GalleryItem[];
   pendingAssetUses: PendingAssetUse[];
   customDetailPresets: DetailPreset[];
@@ -85,6 +101,7 @@ interface AppState {
   skuProfiles: LocalSkuProfile[];
   channelPlans: ChannelPlan[];
   updateSettings: (settings: Partial<AppSettings>) => void;
+  updateLayout: (layout: Partial<LayoutPreferences>) => void;
   addGalleryItem: (item: Omit<GalleryItem, 'id' | 'createdAt'>) => GalleryItem;
   sendAssetToModule: (targetModule: string, item: GalleryItem) => void;
   consumePendingAssetUses: (targetModule: string) => PendingAssetUse[];
@@ -118,6 +135,7 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       settings: defaultSettings,
+      layout: defaultLayoutPreferences,
       gallery: [] as GalleryItem[],
       pendingAssetUses: [] as PendingAssetUse[],
       customDetailPresets: [] as DetailPreset[],
@@ -133,6 +151,9 @@ export const useAppStore = create<AppState>()(
           ...patch,
           imageConstraints: normalizeImageConstraints({ ...state.settings.imageConstraints, ...patch.imageConstraints })
         }
+      })),
+      updateLayout: (patch) => set((state) => ({
+        layout: normalizeLayoutPreferences({ ...state.layout, ...patch })
       })),
       addGalleryItem: (item) => {
         const next: GalleryItem = {
