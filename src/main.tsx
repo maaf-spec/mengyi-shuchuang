@@ -554,6 +554,30 @@ function loadImageData(dataUrl: string): Promise<ImageData> {
   });
 }
 
+function readImageSize(dataUrl: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth || image.width, height: image.naturalHeight || image.height });
+    image.onerror = () => reject(new Error('图片尺寸读取失败'));
+    image.src = dataUrl;
+  });
+}
+
+function parseSizeValue(size?: string): { width: number; height: number } | null {
+  const match = String(size || '').match(/^(\d+)x(\d+)$/);
+  if (!match) return null;
+  return { width: Number(match[1]), height: Number(match[2]) };
+}
+
+function resolutionStatus(item: GalleryItem): string {
+  if (!item.width || !item.height) return '未检测像素';
+  const actual = `${item.width}x${item.height}`;
+  const target = parseSizeValue(item.targetSize);
+  if (!target) return actual;
+  const ok = item.width >= target.width && item.height >= target.height;
+  return `${actual} / ${ok ? '达标' : `低于${item.targetResolution || '目标'}`}`;
+}
+
 function buildAssetDeliveryManifest(items: GalleryItem[], scope: string): string {
   const lines = [
     `CloudAtlas 本地资产交付清单`,
@@ -1571,6 +1595,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   const [moduleFilter, setModuleFilter] = React.useState('all');
   const [query, setQuery] = React.useState('');
   const [favoriteOnly, setFavoriteOnly] = React.useState(false);
+  const [assetViewMode, setAssetViewMode] = React.useState<'grid' | 'list'>('grid');
   const [previewItem, setPreviewItem] = React.useState<GalleryItem | null>(null);
   const [assetUseTarget, setAssetUseTarget] = React.useState(assetUseTargets[6].value);
   const [psdBusyId, setPsdBusyId] = React.useState('');
@@ -1590,6 +1615,14 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     const matchesQuery = !normalizedQuery || searchable.includes(normalizedQuery);
     return matchesType && matchesModule && matchesFavorite && matchesQuery;
   });
+  React.useEffect(() => {
+    const missing = gallery.filter((item) => item.type === 'image' && item.dataUrl && (!item.width || !item.height)).slice(0, 8);
+    for (const item of missing) {
+      readImageSize(item.dataUrl!)
+        .then((size) => updateGalleryItemMeta(item.id, size))
+        .catch(() => undefined);
+    }
+  }, [gallery, updateGalleryItemMeta]);
   const importLocalImages = async () => {
     const picked = await pickImages();
     for (const image of picked) {
@@ -1713,6 +1746,14 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
             </button>
           ))}
         </div>
+        <div className="asset-filter-row compact">
+          <button className={`asset-filter ${assetViewMode === 'grid' ? 'active' : ''}`} type="button" onClick={() => setAssetViewMode('grid')}>
+            大图网格
+          </button>
+          <button className={`asset-filter ${assetViewMode === 'list' ? 'active' : ''}`} type="button" onClick={() => setAssetViewMode('list')}>
+            紧凑列表
+          </button>
+        </div>
         <select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
           <option value="all">全部模块</option>
           {modules.map((moduleName) => <option key={moduleName} value={moduleName}>{moduleName}</option>)}
@@ -1731,7 +1772,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
         </button>
       </div>
       {psdStatus && <div className="status-box compact">{psdStatus}</div>}
-      <div className="result-list" ref={resultListRef}>
+      <div className={`result-list ${assetViewMode === 'grid' ? 'asset-grid-mode' : 'asset-list-mode'}`} ref={resultListRef}>
         {gallery.length === 0 && (
           <div className="empty empty-assets">
             <b>还没有生成结果</b>
@@ -1758,6 +1799,12 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
               </button>
             )}
             {item.text && <pre>{item.text}</pre>}
+            {item.type === 'image' && item.dataUrl && (
+              <div className="asset-dimension-row">
+                <span>{resolutionStatus(item)}</span>
+                {item.targetResolution && <b>{item.targetResolution}</b>}
+              </div>
+            )}
             {(item.tags?.length || item.note) && (
               <div className="asset-card-note">
                 {item.tags?.length ? <div className="asset-tag-row">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
@@ -1887,12 +1934,13 @@ async function runImageGeneration(args: {
   args.state.setError('');
   args.state.setMessage(args.message || '正在生成...');
   const finalPrompt = withImageConstraints(args.prompt, args.settings);
+  const targetSize = ratioToSize(args.ratio, args.settings.imageResolution);
   const res = await window.cloudatlas.generateImage({
     ...endpointPayload(endpoint),
     prompt: finalPrompt,
     referenceImages: args.images.map((img) => img.dataUrl),
     aspectRatio: args.ratio,
-    size: ratioToSize(args.ratio, args.settings.imageResolution),
+    size: targetSize,
     resolution: args.settings.imageResolution,
     thinkingMode: args.settings.thinkingMode
   });
@@ -1901,12 +1949,17 @@ async function runImageGeneration(args: {
     args.state.setError(res.error || '生成失败，接口没有返回图片');
     return;
   }
+  const size = await readImageSize(res.images[0]).catch(() => null);
   args.addGalleryItem({
     type: 'image',
     moduleName: args.moduleName,
     filename: `${args.filenamePrefix}_${Date.now()}.png`,
     dataUrl: res.images[0],
-    prompt: finalPrompt
+    prompt: finalPrompt,
+    width: size?.width,
+    height: size?.height,
+    targetSize,
+    targetResolution: args.settings.imageResolution
   });
   args.state.setMessage('生成完成，已进入右侧资产库');
 }
@@ -2258,18 +2311,20 @@ function FlatlayModule() {
     state.setError('');
     state.setMessage('正在生成...');
     const finalPrompt = withImageConstraints(prompt, settings);
+    const targetSize = ratioToSize(ratio, settings.imageResolution);
     const res = await window.cloudatlas.generateImage({
       ...endpointPayload(endpoint),
       prompt: finalPrompt,
       referenceImages: images.map((img) => img.dataUrl),
       aspectRatio: ratio,
-      size: ratioToSize(ratio, settings.imageResolution),
+      size: targetSize,
       resolution: settings.imageResolution,
       thinkingMode: settings.thinkingMode
     });
     state.setBusy(false);
     if (!res.success || !res.images?.[0]) return state.setError(res.error || '生成失败，接口没有返回图片');
-    addGalleryItem({ type: 'image', moduleName: '平铺/精修', filename: `flatlay_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt });
+    const size = await readImageSize(res.images[0]).catch(() => null);
+    addGalleryItem({ type: 'image', moduleName: '平铺/精修', filename: `flatlay_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt, width: size?.width, height: size?.height, targetSize, targetResolution: settings.imageResolution });
     state.setMessage('生成完成');
   };
 
@@ -2527,13 +2582,14 @@ function DesignerModule() {
     const outputRatio: Ratio = task === 'extract4way' || task === 'extract11' ? '1:1' : ratio;
     const call = task === 'extract11' ? window.cloudatlas.editImage : window.cloudatlas.generateImage;
     const finalPrompt = withImageConstraints(prompt, settings);
+    const targetSize = ratioToSize(outputRatio, settings.imageResolution);
     const res = await call({
       ...endpointPayload(endpoint),
       prompt: finalPrompt,
       imageData: images[0]?.dataUrl,
       referenceImages: images.map((img) => img.dataUrl),
       aspectRatio: outputRatio,
-      size: ratioToSize(outputRatio, settings.imageResolution),
+      size: targetSize,
       resolution: settings.imageResolution,
       thinkingMode: task === 'extract11' ? 'High' : settings.thinkingMode,
       background: 'opaque',
@@ -2542,7 +2598,8 @@ function DesignerModule() {
     state.setBusy(false);
     if (!res.success || !res.images?.[0]) return state.setError(res.error || '生成失败，接口没有返回图片');
     const label = designerTasks.find((item) => item.id === task)?.label || '设计师';
-    addGalleryItem({ type: 'image', moduleName: '设计师', filename: `designer_${task}_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt });
+    const size = await readImageSize(res.images[0]).catch(() => null);
+    addGalleryItem({ type: 'image', moduleName: '设计师', filename: `designer_${task}_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt, width: size?.width, height: size?.height, targetSize, targetResolution: settings.imageResolution });
     state.setMessage(`${label}完成`);
   };
 
@@ -2582,18 +2639,20 @@ function PosterModule() {
     state.setError('');
     state.setMessage('正在生成海报...');
     const finalPrompt = withImageConstraints(prompt, settings);
+    const targetSize = ratioToSize(ratio, settings.imageResolution);
     const res = await window.cloudatlas.generateImage({
       ...endpointPayload(endpoint),
       prompt: finalPrompt,
       referenceImages: images.map((img) => img.dataUrl),
       aspectRatio: ratio,
-      size: ratioToSize(ratio, settings.imageResolution),
+      size: targetSize,
       resolution: settings.imageResolution,
       thinkingMode: settings.thinkingMode
     });
     state.setBusy(false);
     if (!res.success || !res.images?.[0]) return state.setError(res.error || '生成失败，接口没有返回图片');
-    addGalleryItem({ type: 'image', moduleName: '海报', filename: `poster_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt });
+    const size = await readImageSize(res.images[0]).catch(() => null);
+    addGalleryItem({ type: 'image', moduleName: '海报', filename: `poster_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt, width: size?.width, height: size?.height, targetSize, targetResolution: settings.imageResolution });
     state.setMessage('海报生成完成');
   };
 

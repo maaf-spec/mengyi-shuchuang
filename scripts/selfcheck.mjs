@@ -112,6 +112,9 @@ const rendererChecks = [
   'AppTopBar',
   'assetPanelWidth',
   'asset-resizer',
+  'assetViewMode',
+  'resolutionStatus',
+  'readImageSize',
   'sidebar-collapsed',
   'asset-panel-collapsed',
   '配置诊断',
@@ -326,7 +329,7 @@ for (const needle of ['ensureCloudAtlasRuntime', 'createPreviewFallback', 'hasNa
 }
 
 const store = read('src/store.ts');
-for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'layout', 'updateLayout', 'normalizeLayoutPreferences', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive']) {
+for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'width', 'height', 'targetSize', 'layout', 'updateLayout', 'normalizeLayoutPreferences', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive']) {
   assert(store.includes(needle), `missing store marker: ${needle}`);
 }
 for (const needle of ['imageConstraints', 'normalizeImageConstraints', 'lockConstruction', 'babySafety']) {

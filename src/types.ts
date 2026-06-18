@@ -66,6 +66,10 @@ export interface GalleryItem {
   favorite?: boolean;
   tags?: string[];
   note?: string;
+  width?: number;
+  height?: number;
+  targetSize?: string;
+  targetResolution?: AppSettings['imageResolution'];
   createdAt: number;
 }
 

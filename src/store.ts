@@ -107,7 +107,7 @@ interface AppState {
   consumePendingAssetUses: (targetModule: string) => PendingAssetUse[];
   removeGalleryItem: (itemId: string) => void;
   toggleGalleryFavorite: (itemId: string) => void;
-  updateGalleryItemMeta: (itemId: string, patch: Pick<GalleryItem, 'tags' | 'note'>) => void;
+  updateGalleryItemMeta: (itemId: string, patch: Partial<Pick<GalleryItem, 'tags' | 'note' | 'width' | 'height' | 'targetSize' | 'targetResolution'>>) => void;
   clearGallery: () => void;
   addCustomDetailPreset: (preset: DetailPreset) => void;
   removeCustomDetailPreset: (presetId: string) => void;
