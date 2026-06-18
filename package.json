@@ -1,8 +1,8 @@
 {
-  "name": "cloudatlas-business-lite",
+  "name": "mengyi-shuchuang",
   "version": "0.1.0",
   "private": true,
-  "description": "Standalone business-module rebuild of CloudAtlas without cloud backend billing/admin.",
+  "description": "0-3岁宝宝服饰电商 AI 生产工作台。",
   "main": "dist-electron/main.js",
   "type": "module",
   "scripts": {

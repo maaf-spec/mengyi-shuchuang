@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const root = process.cwd();
 const outRoot = path.join(root, 'dist-portable');
-const appName = 'CloudAtlas-Business-Lite-Test';
+const appName = 'MengYi-ShuChuang-Test';
 const appDir = path.join(outRoot, appName);
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const appResourcesDir = path.join(appDir, 'resources');
@@ -42,7 +42,7 @@ fs.mkdirSync(electronAppDir, { recursive: true });
 
 fs.cpSync(electronDist, appDir, { recursive: true });
 const exePath = path.join(appDir, 'electron.exe');
-const renamedExePath = path.join(appDir, 'CloudAtlas Business Lite.exe');
+const renamedExePath = path.join(appDir, '萌衣数创.exe');
 if (fs.existsSync(exePath)) fs.renameSync(exePath, renamedExePath);
 
 fs.cpSync(path.join(root, 'dist-renderer'), path.join(electronAppDir, 'dist-renderer'), { recursive: true });
@@ -50,7 +50,7 @@ fs.cpSync(path.join(root, 'dist-electron'), path.join(electronAppDir, 'dist-elec
 fs.writeFileSync(
   path.join(electronAppDir, 'package.json'),
   JSON.stringify({
-    name: 'cloudatlas-business-lite-test',
+    name: 'mengyi-shuchuang-test',
     version: '0.1.0',
     type: 'module',
     main: 'dist-electron/main.js'
@@ -69,9 +69,9 @@ if (copyIfExists(
 fs.writeFileSync(
   path.join(appDir, 'README_TESTING.txt'),
   [
-    'CloudAtlas Business Lite 测试包',
+    '萌衣数创 测试包',
     '',
-    '启动方式：双击 CloudAtlas Business Lite.exe',
+    '启动方式：双击 萌衣数创.exe',
     '',
     '说明：',
     '- 这是去后台业务版测试包，只包含本地业务模块和你自己的中转接口配置。',

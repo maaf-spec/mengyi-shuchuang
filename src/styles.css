@@ -171,6 +171,30 @@ button:disabled {
   margin-bottom: 8px;
 }
 .brand span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.brand-mark {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(53,208,168,.34);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background:
+    linear-gradient(135deg, rgba(53,208,168,.16), rgba(239,184,93,.08)),
+    #101411;
+  flex: 0 0 auto;
+}
+.brand-mark i {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--accent-2);
+  box-shadow: -9px 0 0 rgba(239,184,93,.55), 0 -9px 0 rgba(53,208,168,.55);
+}
 .sidebar-collapsed .brand {
   justify-content: center;
   padding-inline: 0;
@@ -939,7 +963,7 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
   align-content: start;
 }
 .result-list.asset-grid-mode {
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .result-list.asset-list-mode {
   grid-template-columns: 1fr;
@@ -951,18 +975,20 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
   background: #111411;
   display: grid;
   gap: 10px;
+  align-content: start;
+  grid-column: 1 / -1;
 }
 .empty-assets b { color: var(--text); }
 .empty-assets span { line-height: 1.5; }
 .empty-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 4px;
 }
 .empty-tiles i {
   display: block;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1 / 1;
   border-radius: 6px;
   background:
     linear-gradient(135deg, rgba(53,208,168,.20), rgba(239,184,93,.12)),
@@ -980,6 +1006,10 @@ input:focus, select:focus, textarea:focus { border-color: rgba(49,198,164,.7); }
   display: grid;
   place-items: center;
   overflow: hidden;
+}
+.asset-grid-mode .asset-preview-trigger {
+  height: auto;
+  aspect-ratio: 1 / 1;
 }
 .asset-preview-trigger:hover img,
 .asset-preview-trigger:hover video {

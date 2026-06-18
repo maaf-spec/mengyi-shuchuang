@@ -1724,9 +1724,9 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     <aside className="right-panel" onWheel={handleAssetWheel}>
       <div className="asset-head">
         <div>
-          <span className="eyebrow">Asset Dock</span>
+          <span className="eyebrow">生成结果</span>
           <h2>本地资产库</h2>
-          <p>本次会话生成的图片、视频和 SVG 文本会沉到这里。</p>
+          <p>图片、视频、文案会按九宫格沉淀到这里，可滚动预览、放大、下载和引用。</p>
         </div>
         <div className="asset-head-actions">
           <button className="btn" type="button" onClick={importLocalImages}>
@@ -1786,7 +1786,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
           <div className="empty empty-assets">
             <b>还没有生成结果</b>
             <span>上传素材并运行任意业务模块后，结果会自动进入资产库，支持保存到本地。</span>
-            <div className="empty-tiles"><i /><i /><i /></div>
+            <div className="empty-tiles">{Array.from({ length: 9 }).map((_, index) => <i key={index} />)}</div>
           </div>
         )}
         {gallery.length > 0 && filteredGallery.length === 0 && (
@@ -2129,7 +2129,7 @@ function WorkspaceHeader({ active }: { active: ModuleId }) {
   return (
     <section className="workspace-header">
       <div>
-        <span className="eyebrow">CloudAtlas Business Lite</span>
+        <span className="eyebrow">萌衣数创</span>
         <h1>{meta.headline}</h1>
         <p>{meta.summary}</p>
       </div>
@@ -2170,7 +2170,7 @@ function AppTopBar(props: {
           <Menu size={18} />
         </button>
         <div className="topbar-title">
-          <span className="eyebrow">CloudAtlas Business Lite</span>
+          <span className="eyebrow">萌衣数创</span>
           <strong>{meta.headline}</strong>
         </div>
       </div>
@@ -5337,8 +5337,8 @@ function App() {
       />
       <nav className="sidebar">
         <div className="brand">
-          <Sparkles size={22} />
-          <div><b>CloudAtlas</b><span>服装业务重建版</span></div>
+          <div className="brand-mark"><Shirt size={20} /><i /></div>
+          <div><b>萌衣数创</b><span>宝宝服饰电商工作台</span></div>
         </div>
         {sidebarGroups.map((group) => (
           <div className="sidebar-group" key={group.title}>
