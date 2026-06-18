@@ -34,6 +34,7 @@ import {
 import { useAppStore } from './store';
 import type { AppSettings, ChannelPlan, ChannelPlanStatus, GalleryItem, ImageConstraintSettings, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PickedVideo, ProductionTask, ProductionTaskStatus, Ratio, UploadedImage } from './types';
 import { assertEndpoint, downloadGalleryItem, endpointPayload, hasNativeRuntime, pickImages, ratioToSize } from './lib/client';
+import { buildBabyProductionWorkbenchText } from './babyWorkbench';
 import {
   buildDetailLongImageAnalysisPrompt,
   buildDetailPresetDeckBrief,
@@ -4305,15 +4306,36 @@ function CommerceRoadmapModule() {
   const buildCurrentText = () => {
     if (featureId === 'baby') {
       const category = babyClothingCategories.find((item) => item.id === categoryId)?.label || effectiveCategory;
-      return buildBabyClothingPrompt({
-        category,
-        ageRange,
-        fabric: effectiveFabric,
-        season: manualSeason,
-        scene: babyScene,
-        productInfo: [effectiveSku, effectiveName, effectiveSellingPoints, effectiveColors, effectiveSizes].filter(Boolean).join(' / '),
-        safetyFocus: manualNote
-      });
+      const ageLabel = babyAgeSizePresets.find((item) => item.id === ageRange)?.label || ageRange;
+      const sceneLabel = babyScenePromptOptions.find((item) => item.id === babyScene)?.label || babyScene;
+      return [
+        buildBabyProductionWorkbenchText({
+          category,
+          ageRange: ageLabel,
+          scene: sceneLabel,
+          sku: effectiveSku,
+          productName: effectiveName,
+          fabric: effectiveFabric,
+          colors: effectiveColors,
+          sizes: effectiveSizes,
+          season: manualSeason,
+          sellingPoints: effectiveSellingPoints,
+          note: manualNote,
+          assetNames
+        }),
+        '',
+        '---',
+        '',
+        buildBabyClothingPrompt({
+          category,
+          ageRange,
+          fabric: effectiveFabric,
+          season: manualSeason,
+          scene: babyScene,
+          productInfo: [effectiveSku, effectiveName, effectiveSellingPoints, effectiveColors, effectiveSizes].filter(Boolean).join(' / '),
+          safetyFocus: manualNote
+        })
+      ].join('\n');
     }
     if (featureId === 'listing') {
       return buildPlatformListingPack({

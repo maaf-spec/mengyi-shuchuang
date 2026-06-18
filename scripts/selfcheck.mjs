@@ -7,6 +7,7 @@ const requiredFiles = [
   'electron/main.ts',
   'electron/preload.ts',
   'src/main.tsx',
+  'src/babyWorkbench.ts',
   'src/prompts.ts',
   'src/store.ts',
   'src/types.ts',
@@ -66,6 +67,16 @@ const roadmapPromptChecks = [
   'buildSkuColorSizeMatrixText',
   'buildArtMaterialReviewBoardText',
   'buildChannelPublishingCalendarText'
+];
+
+const babyWorkbenchChecks = [
+  '0-3岁宝宝服饰电商生产工作台',
+  'buildBabyProductionWorkbenchText',
+  '生成后质检表',
+  '宝宝服饰详情页模板',
+  '颜色不偏',
+  '版型不变',
+  '方便上架'
 ];
 
 const mainChecks = [
@@ -300,6 +311,11 @@ for (const needle of promptChecks) {
 }
 for (const needle of roadmapPromptChecks) {
   assert(prompts.includes(needle), `missing roadmap prompt marker: ${needle}`);
+}
+
+const babyWorkbench = read('src/babyWorkbench.ts');
+for (const needle of babyWorkbenchChecks) {
+  assert(babyWorkbench.includes(needle), `missing baby workbench marker: ${needle}`);
 }
 
 const main = read('electron/main.ts');
