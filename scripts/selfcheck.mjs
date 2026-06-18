@@ -200,7 +200,7 @@ const rendererChecks = [
   '思维大脑',
   'thinkingTasks',
   'buildThinkingBrainPrompt',
-  '元域工作台',
+  '生产看板',
   'workspaceTasks',
   'buildWorkspacePrompt',
   '本地商品/SKU档案库',

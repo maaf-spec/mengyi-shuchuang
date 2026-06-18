@@ -134,7 +134,7 @@ const modules: Array<{ id: ModuleId; label: string; icon: React.ElementType }> =
   { id: 'copywriting', label: '文案', icon: Route },
   { id: 'planning', label: '企划大脑', icon: ClipboardList },
   { id: 'thinking', label: '思维大脑', icon: Brain },
-  { id: 'workspace', label: '元域工作台', icon: Network },
+  { id: 'workspace', label: '生产看板', icon: Network },
   { id: 'commerce', label: '业务增强', icon: PackageCheck },
   { id: 'video', label: '短视频', icon: Film },
   { id: 'tools', label: '本地工具', icon: Wrench },
@@ -150,7 +150,7 @@ const sidebarGroups: Array<{ title: string; items: ModuleId[] }> = [
 ];
 
 const moduleMeta: Record<ModuleId, { headline: string; summary: string; chips: string[] }> = {
-  home: { headline: '服装视觉业务工作台', summary: '把生图、生视频、详情页、本地工具和中转配置合成一个离线业务壳，不接会员后台、不跑机器码。', chips: ['业务模块', '本地资产', '自有模型'] },
+  home: { headline: '宝宝服饰电商生产台', summary: '围绕0-3岁宝宝服饰完成主图、场景图、详情页、短视频和上架素材生产。', chips: ['宝宝服饰', '电商上架', '本地资产'] },
   flatlay: { headline: '服装平铺摄影台', summary: '围绕商品图做平铺、细节锁定和电商级质感重建。', chips: ['平铺摄影', '细节锁定', '电商主图'] },
   indoor: { headline: '室内实拍生成台', summary: '把服装参考图转成棚拍、居家、展厅等室内真人实拍图，支持单张和九宫格。', chips: ['真人感', '室内场景', '九宫格'] },
   outdoor: { headline: '室外拍摄生成台', summary: '生成街拍、花园、通勤、度假和轻户外场景图，保持服装一致性和自然光影。', chips: ['外景光影', '街拍', '九宫格'] },
@@ -162,11 +162,11 @@ const moduleMeta: Record<ModuleId, { headline: string; summary: string; chips: s
   copywriting: { headline: '视觉文案生成台', summary: '把商品图直接拆成卖点、标题、详情页文案和短视频脚本。', chips: ['卖点提炼', '标题关键词', '视频脚本'] },
   planning: { headline: '企划大脑', summary: '围绕上新、SKU、视觉路线和拍摄计划输出业务企划，不依赖云端后台同步。', chips: ['上新企划', 'SKU 矩阵', '拍摄计划'] },
   thinking: { headline: '思维大脑', summary: '对参考图和需求做结构化拆解，生成卖点逻辑、风格 DNA、提示词节点和风险检查。', chips: ['视觉拆解', '提示词节点', '风险检查'] },
-  workspace: { headline: '元域工作台', summary: '轻量整理素材、任务、生产流程、结果编排和交付说明，替代原无限画布的核心业务编排能力。', chips: ['素材看板', '任务拆解', '交付说明'] },
+  workspace: { headline: '生产看板', summary: '集中整理素材、任务、SKU、生产流程、结果编排和交付说明。', chips: ['素材看板', '任务拆解', '交付说明'] },
   commerce: { headline: '服装电商业务增强', summary: '按 1.0.2-1.0.9 路线补齐婴幼儿服装、上架资料、交付检查、详情区块、主图规范、SKU矩阵、美工审核和发布日历。', chips: ['婴幼儿专项', '交付资料包', '版本路线'] },
   video: { headline: '短视频生产台', summary: '用本地视频大师案例库生成故事板，再提交视频任务并自动轮询结果。', chips: ['案例库', '故事板', '视频轮询'] },
   tools: { headline: '本地文件工具台', summary: '超分、矢量化和视频合并直接走本地引擎，不经过云端后台。', chips: ['RealESRGAN', 'Vtracer', 'FFmpeg'] },
-  settings: { headline: '本地中转配置', summary: '只保存你自己的 API 地址、Key 和模型名，没有会员、余额或机器码流程。', chips: ['无后台', '自有中转', '本地保存'] }
+  settings: { headline: '模型接口配置', summary: '保存你自己的生图、生视频和视觉分析接口，方便多套配置快速切换。', chips: ['接口存档', '自有中转', '本地保存'] }
 };
 
 function optionValue<T extends string>(option: Option<T>): T {
@@ -798,7 +798,7 @@ function buildBusinessDeliveryAuditReport(
     'CloudAtlas 本地业务交付总检报告',
     `生成时间：${new Date().toLocaleString()}`,
     '报告范围：本地资产库、商品/SKU档案、生产任务看板、发布/渠道计划',
-    '说明：本报告只检查本地业务数据，不包含账号、会员、余额、订单、机器码或云端后台信息。',
+    '说明：本报告用于检查本地素材、SKU、任务和发布计划，帮助完成宝宝服饰电商交付。',
     '',
     '## 总览',
     `资产总数：${gallery.length}（图片 ${assetCounts.image} / 视频 ${assetCounts.video} / 文本 ${assetCounts.text} / 精选 ${assetCounts.favorite}）`,
@@ -1275,7 +1275,7 @@ function buildSkuProductionTaskPack(profile: LocalSkuProfile): Array<Omit<Produc
     },
     {
       title: `${sku} 交付检查与素材打包`,
-      moduleName: '元域工作台',
+      moduleName: '生产看板',
       status: 'todo',
       linkedAssetId,
       note: `${baseNote}\n\n目标：检查主图、详情页、文案、短视频素材是否齐全，补标签/备注后导出素材包。`
@@ -2217,7 +2217,7 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
     { id: 'copywriting', step: '09', title: '视觉文案生成', text: '读取商品图，生成卖点、标题关键词、详情页文案和短视频脚本。', icon: Route },
     { id: 'planning', step: '10', title: '企划大脑', text: '围绕上新、SKU、视觉路线和拍摄计划输出业务企划。', icon: ClipboardList },
     { id: 'thinking', step: '11', title: '思维大脑', text: '拆解参考图、卖点逻辑、风格 DNA、提示词节点和生成风险。', icon: Brain },
-    { id: 'workspace', step: '12', title: '元域工作台', text: '整理素材看板、任务拆解、生产流程、结果编排和交付说明。', icon: Network },
+    { id: 'workspace', step: '12', title: '生产看板', text: '整理素材看板、任务拆解、生产流程、结果编排和交付说明。', icon: Network },
     { id: 'commerce', step: '13', title: '业务增强路线', text: '按 1.0.2 到 1.0.9 逐项补齐婴幼儿专项、上架资料、交付检查、详情区块和发布日历。', icon: PackageCheck },
     { id: 'video', step: '14', title: '短视频故事板', text: '按本地视频大师案例生成故事板，再把故事板或首图提交到你自己的视频模型中转接口。', icon: Film },
     { id: 'tools', step: '15', title: '本地后处理工具', text: 'RealESRGAN 超分、Vtracer 矢量化、FFmpeg 合并视频，不依赖云端后台。', icon: Wrench }
@@ -2227,9 +2227,9 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
     <div className="home-grid">
       <section className="home-hero">
         <div>
-          <span className="eyebrow">Rebuild Scope</span>
-          <h2>只保留实际业务生产链路</h2>
-          <p>这个版本面向“能用起来”的服装视觉工作流：提示词模板、图片/视频中转、本地工具、结果资产库都在；会员、余额、机器码、后台管理不进入新项目。</p>
+          <span className="eyebrow">宝宝服饰电商生产</span>
+          <h2>从商品图到上架素材一站完成</h2>
+          <p>围绕0-3岁宝宝服饰的真实拍摄感、柔和光影、安全表达、细节清楚、颜色不偏和版型不变，生产主图、场景图、详情页、短视频和平台文案。</p>
         </div>
         <div className="hero-actions">
           <button className="btn primary" type="button" onClick={() => onSelect('flatlay')}>
@@ -2258,8 +2258,8 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
 
       <section className="workflow-board">
         <div className="section-title">
-          <span className="eyebrow">Workflow</span>
-          <h2>业务模块入口</h2>
+          <span className="eyebrow">Production Flow</span>
+          <h2>素材生产入口</h2>
         </div>
         <div className="workflow-grid">
           {workflow.map((item) => {
@@ -2278,14 +2278,14 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
 
       <section className="handoff-panel">
         <div className="section-title">
-          <span className="eyebrow">Boundary</span>
-          <h2>已经剥离的部分</h2>
+          <span className="eyebrow">Quality Focus</span>
+          <h2>宝宝服饰重点检查</h2>
         </div>
-        <div className="boundary-list">
-          <span>云端用户后台</span>
-          <span>会员/余额体系</span>
-          <span>机器码授权</span>
-          <span>远程更新检查</span>
+        <div className="quality-list">
+          <span>颜色不偏</span>
+          <span>版型不变</span>
+          <span>细节清楚</span>
+          <span>安全表达</span>
         </div>
       </section>
     </div>
@@ -3802,7 +3802,7 @@ function WorkspaceModule() {
   return (
     <>
       <TextBusinessModule
-        title="元域工作台"
+        title="生产看板"
         taskLabel="工作台任务"
         tasks={workspaceTasks}
         defaultTask="asset_board"
@@ -3819,7 +3819,7 @@ function WorkspaceModule() {
           projectName: args.projectName,
           customPrompt: args.customPrompt
         })}
-        moduleName="元域工作台"
+        moduleName="生产看板"
         filenamePrefix="workspace"
         processSteps={['素材', '拆解', '编排', '交付']}
         requireImages={false}
@@ -4567,7 +4567,7 @@ function CommerceRoadmapModule() {
                 `当前功能：${selectedFeature.version} ${selectedFeature.label}`,
                 `关联SKU：${selectedSku ? `${selectedSku.sku} / ${selectedSku.productName}` : '未关联'}`,
                 `参考素材：${assetNames.slice(0, 8).join('；') || '暂无'}`,
-                `说明：此模块只生成本地业务资料，不连接会员、订单、余额、机器码或云端后台。`
+                `说明：此模块用于整理本地业务资料，输出可复制、可保存、可交付的生产内容。`
               ].join('\n')}
             </pre>
           </div>
