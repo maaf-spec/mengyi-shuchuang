@@ -6,7 +6,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    strictPort: true
+    strictPort: true,
+    watch: {
+      ignored: ['**/node_modules/**', '**/.git/**', '**/dist-electron/**', '**/dist-renderer/**', '**/dist-portable/**']
+    }
   },
   build: {
     outDir: 'dist-renderer',
