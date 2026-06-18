@@ -141,6 +141,14 @@ const modules: Array<{ id: ModuleId; label: string; icon: React.ElementType }> =
   { id: 'settings', label: '设置', icon: Settings }
 ];
 
+const topWorkflowModules: ModuleId[] = ['commerce', 'flatlay', 'indoor', 'detail', 'video', 'workspace'];
+
+const sidebarGroups: Array<{ title: string; items: ModuleId[] }> = [
+  { title: '生产流程', items: ['home', 'commerce', 'flatlay', 'indoor', 'outdoor', 'detail', 'video'] },
+  { title: '设计与内容', items: ['retouch', 'designer', 'content', 'poster', 'copywriting'] },
+  { title: '管理与工具', items: ['planning', 'thinking', 'workspace', 'tools', 'settings'] }
+];
+
 const moduleMeta: Record<ModuleId, { headline: string; summary: string; chips: string[] }> = {
   home: { headline: '服装视觉业务工作台', summary: '把生图、生视频、详情页、本地工具和中转配置合成一个离线业务壳，不接会员后台、不跑机器码。', chips: ['业务模块', '本地资产', '自有模型'] },
   flatlay: { headline: '服装平铺摄影台', summary: '围绕商品图做平铺、细节锁定和电商级质感重建。', chips: ['平铺摄影', '细节锁定', '电商主图'] },
@@ -2148,6 +2156,7 @@ function AppTopBar(props: {
   assetPanelCollapsed: boolean;
   onToggleSidebar: () => void;
   onToggleAssetPanel: () => void;
+  onSelectModule: (id: ModuleId) => void;
 }) {
   const gallery = useAppStore((state) => state.gallery);
   const settings = useAppStore((state) => state.settings);
@@ -2165,6 +2174,19 @@ function AppTopBar(props: {
           <strong>{meta.headline}</strong>
         </div>
       </div>
+      <nav className="top-workflow-tabs" aria-label="核心生产流程">
+        {topWorkflowModules.map((moduleId) => {
+          const item = modules.find((module) => module.id === moduleId);
+          if (!item) return null;
+          const Icon = item.icon;
+          return (
+            <button className={`top-workflow-tab ${props.active === moduleId ? 'active' : ''}`} type="button" key={moduleId} onClick={() => props.onSelectModule(moduleId)}>
+              <Icon size={15} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
       <div className="topbar-status">
         <span>{modules.find((item) => item.id === props.active)?.label || '模块'}</span>
         <span>{gallery.length} 素材</span>
@@ -5311,20 +5333,28 @@ function App() {
         assetPanelCollapsed={layout.assetPanelCollapsed}
         onToggleSidebar={() => updateLayout({ sidebarCollapsed: !layout.sidebarCollapsed })}
         onToggleAssetPanel={() => updateLayout({ assetPanelCollapsed: !layout.assetPanelCollapsed })}
+        onSelectModule={setActive}
       />
       <nav className="sidebar">
         <div className="brand">
           <Sparkles size={22} />
           <div><b>CloudAtlas</b><span>服装业务重建版</span></div>
         </div>
-        {modules.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`} type="button" title={item.label} onClick={() => setActive(item.id)}>
-              <Icon size={18} /><span>{item.label}</span>
-            </button>
-          );
-        })}
+        {sidebarGroups.map((group) => (
+          <div className="sidebar-group" key={group.title}>
+            <span className="sidebar-group-title">{group.title}</span>
+            {group.items.map((moduleId) => {
+              const item = modules.find((module) => module.id === moduleId);
+              if (!item) return null;
+              const Icon = item.icon;
+              return (
+                <button key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`} type="button" title={item.label} onClick={() => setActive(item.id)}>
+                  <Icon size={18} /><span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
       <main className="main-area">
         <RuntimeBanner />
