@@ -32,6 +32,7 @@ export interface LayoutPreferences {
   sidebarCollapsed: boolean;
   assetPanelCollapsed: boolean;
   assetPanelWidth: number;
+  theme: 'light' | 'dark';
 }
 
 export interface UploadedImage {
@@ -46,6 +47,15 @@ export interface PendingAssetUse {
   filename: string;
   dataUrl: string;
   sourceAssetId: string;
+  createdAt: number;
+}
+
+export interface WorkflowHint {
+  targetModule: string;
+  title: string;
+  detail: string;
+  source: string;
+  taskId?: string;
   createdAt: number;
 }
 
@@ -163,6 +173,7 @@ export interface AppProjectArchive {
   productionTasks?: ProductionTask[];
   skuProfiles?: LocalSkuProfile[];
   channelPlans?: ChannelPlan[];
+  activeWorkflowHint?: WorkflowHint | null;
 }
 
 export interface AiImageResult {

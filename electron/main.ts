@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -842,6 +842,7 @@ function registerIpc(): void {
 
 function createWindow(): void {
   const win = new BrowserWindow({
+    title: '萌衣数创',
     width: 1440,
     height: 920,
     minWidth: 1180,
@@ -854,6 +855,7 @@ function createWindow(): void {
       sandbox: false
     }
   });
+  win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -864,6 +866,7 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
   registerIpc();
   createWindow();
   app.on('activate', () => {

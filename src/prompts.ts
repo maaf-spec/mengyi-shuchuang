@@ -1495,7 +1495,7 @@ export function buildWorkspacePrompt(args: {
 }): string {
   const project = args.projectName.trim() || '服装视觉项目';
   const custom = args.customPrompt.trim() ? `\n项目补充：${args.customPrompt.trim()}` : '';
-  const base = `你是元域工作台的本地业务编排助手。项目：${project}
+  const base = `你是萌衣数创生产看板的本地业务编排助手。项目：${project}
 请把上传素材、业务目标和当前生产模块整理成可执行看板。不要输出云端后台、会员、余额、机器码、订单或管理员流程。`;
 
   switch (args.task) {

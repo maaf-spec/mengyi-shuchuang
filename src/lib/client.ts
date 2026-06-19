@@ -1,6 +1,6 @@
 import type { CloudAtlasApi, Ratio, UploadedImage } from '../types';
 
-const previewRuntimeMessage = '当前是浏览器预览模式，文件选择、本地工具和模型调用需要在 Electron 完整模式中运行。';
+const previewRuntimeMessage = '当前是浏览器预览模式，本地工具和模型调用需要在 Electron 完整模式中运行。';
 let previewFallbackInstalled = false;
 
 function failedImageResult() {
@@ -32,6 +32,44 @@ function saveInBrowser(params: any): Promise<{ success: boolean; path?: string; 
   return Promise.resolve({ success: true, path: defaultName });
 }
 
+function readBrowserFile(file: File): Promise<UploadedImage> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      id: crypto.randomUUID(),
+      filename: file.name,
+      dataUrl: String(reader.result || '')
+    });
+    reader.onerror = () => reject(reader.error || new Error('图片读取失败'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function openImagesInBrowser(): Promise<{ success: boolean; cancelled?: boolean; files?: UploadedImage[]; error?: string }> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.style.display = 'none';
+    input.onchange = async () => {
+      const files = Array.from(input.files || []);
+      input.remove();
+      if (files.length === 0) {
+        resolve({ success: false, cancelled: true });
+        return;
+      }
+      try {
+        resolve({ success: true, files: await Promise.all(files.map(readBrowserFile)) });
+      } catch (error) {
+        resolve({ success: false, error: error instanceof Error ? error.message : String(error) });
+      }
+    };
+    document.body.appendChild(input);
+    input.click();
+  });
+}
+
 function createPreviewFallback(): CloudAtlasApi {
   return {
     generateImage: failedImageResult,
@@ -40,7 +78,7 @@ function createPreviewFallback(): CloudAtlasApi {
     analyzeImage: failedTextResult,
     generateVideo: failedVideoResult,
     pollVideo: failedVideoResult,
-    openImages: () => Promise.resolve({ success: false, cancelled: true, error: previewRuntimeMessage }),
+    openImages: openImagesInBrowser,
     openProjectArchive: () => Promise.resolve({ success: false, cancelled: true, error: previewRuntimeMessage }),
     saveFile: saveInBrowser,
     exportAssetPack: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),
