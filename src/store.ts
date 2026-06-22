@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LayoutPreferences, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask, WorkflowHint } from './types';
+import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LayoutPreferences, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask } from './types';
 import type { DetailPreset } from './prompts';
 
 const defaultSettings: AppSettings = {
@@ -76,18 +76,15 @@ const builtInModelProfiles: LocalModelProfile[] = [
 const defaultLayoutPreferences: LayoutPreferences = {
   sidebarCollapsed: false,
   assetPanelCollapsed: false,
-  assetPanelWidth: 360,
-  theme: 'dark'
+  assetPanelWidth: 360
 };
 
 function normalizeLayoutPreferences(value: Partial<LayoutPreferences> | undefined): LayoutPreferences {
   const width = Number(value?.assetPanelWidth ?? defaultLayoutPreferences.assetPanelWidth);
-  const theme = value?.theme === 'light' || value?.theme === 'dark' ? value.theme : defaultLayoutPreferences.theme;
   return {
     sidebarCollapsed: value?.sidebarCollapsed ?? defaultLayoutPreferences.sidebarCollapsed,
     assetPanelCollapsed: value?.assetPanelCollapsed ?? defaultLayoutPreferences.assetPanelCollapsed,
-    assetPanelWidth: Math.min(620, Math.max(280, Number.isFinite(width) ? width : defaultLayoutPreferences.assetPanelWidth)),
-    theme
+    assetPanelWidth: Math.min(620, Math.max(280, Number.isFinite(width) ? width : defaultLayoutPreferences.assetPanelWidth))
   };
 }
 
@@ -103,14 +100,11 @@ interface AppState {
   productionTasks: ProductionTask[];
   skuProfiles: LocalSkuProfile[];
   channelPlans: ChannelPlan[];
-  activeWorkflowHint: WorkflowHint | null;
   updateSettings: (settings: Partial<AppSettings>) => void;
   updateLayout: (layout: Partial<LayoutPreferences>) => void;
   addGalleryItem: (item: Omit<GalleryItem, 'id' | 'createdAt'>) => GalleryItem;
   sendAssetToModule: (targetModule: string, item: GalleryItem) => void;
   consumePendingAssetUses: (targetModule: string) => PendingAssetUse[];
-  setActiveWorkflowHint: (hint: Omit<WorkflowHint, 'createdAt'>) => void;
-  clearActiveWorkflowHint: () => void;
   removeGalleryItem: (itemId: string) => void;
   toggleGalleryFavorite: (itemId: string) => void;
   updateGalleryItemMeta: (itemId: string, patch: Partial<Pick<GalleryItem, 'tags' | 'note' | 'width' | 'height' | 'targetSize' | 'targetResolution'>>) => void;
@@ -151,7 +145,6 @@ export const useAppStore = create<AppState>()(
       productionTasks: [] as ProductionTask[],
       skuProfiles: [] as LocalSkuProfile[],
       channelPlans: [] as ChannelPlan[],
-      activeWorkflowHint: null,
       updateSettings: (patch) => set((state) => ({
         settings: {
           ...state.settings,
@@ -193,8 +186,6 @@ export const useAppStore = create<AppState>()(
         }
         return matched;
       },
-      setActiveWorkflowHint: (hint) => set({ activeWorkflowHint: { ...hint, createdAt: Date.now() } }),
-      clearActiveWorkflowHint: () => set({ activeWorkflowHint: null }),
       removeGalleryItem: (itemId) => set((state) => ({
         gallery: state.gallery.filter((item) => item.id !== itemId)
       })),
@@ -310,8 +301,7 @@ export const useAppStore = create<AppState>()(
           endpointProfiles: state.endpointProfiles,
           productionTasks: state.productionTasks,
           skuProfiles: state.skuProfiles,
-          channelPlans: state.channelPlans,
-          activeWorkflowHint: state.activeWorkflowHint
+          channelPlans: state.channelPlans
         };
       },
       importProjectArchive: (archive: AppProjectArchive) => set(() => ({
@@ -330,8 +320,7 @@ export const useAppStore = create<AppState>()(
         endpointProfiles: Array.isArray(archive.endpointProfiles) ? archive.endpointProfiles.slice(0, 30) : [],
         productionTasks: Array.isArray(archive.productionTasks) ? archive.productionTasks.slice(0, 160) : [],
         skuProfiles: Array.isArray(archive.skuProfiles) ? archive.skuProfiles.slice(0, 120) : [],
-        channelPlans: Array.isArray(archive.channelPlans) ? archive.channelPlans.slice(0, 160) : [],
-        activeWorkflowHint: archive.activeWorkflowHint || null
+        channelPlans: Array.isArray(archive.channelPlans) ? archive.channelPlans.slice(0, 160) : []
       }))
     }),
     { name: 'cloudatlas-business-lite' }

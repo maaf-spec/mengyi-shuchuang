@@ -32,13 +32,33 @@ export interface LayoutPreferences {
   sidebarCollapsed: boolean;
   assetPanelCollapsed: boolean;
   assetPanelWidth: number;
-  theme: 'light' | 'dark';
 }
 
 export interface UploadedImage {
   id: string;
   filename: string;
   dataUrl: string;
+  referenceLabel?: string;
+  referenceNote?: string;
+}
+
+export type LogoPlacement = 'none' | 'top_left' | 'top_right' | 'bottom_left' | 'bottom_right' | 'top_center' | 'bottom_center';
+
+export interface LogoAsset {
+  id: string;
+  filename: string;
+  dataUrl: string;
+  placement: LogoPlacement;
+}
+
+export interface SizeChartColumn {
+  id: string;
+  label: string;
+}
+
+export interface SizeChartRow {
+  id: string;
+  values: Record<string, string>;
 }
 
 export interface PendingAssetUse {
@@ -47,15 +67,6 @@ export interface PendingAssetUse {
   filename: string;
   dataUrl: string;
   sourceAssetId: string;
-  createdAt: number;
-}
-
-export interface WorkflowHint {
-  targetModule: string;
-  title: string;
-  detail: string;
-  source: string;
-  taskId?: string;
   createdAt: number;
 }
 
@@ -173,7 +184,6 @@ export interface AppProjectArchive {
   productionTasks?: ProductionTask[];
   skuProfiles?: LocalSkuProfile[];
   channelPlans?: ChannelPlan[];
-  activeWorkflowHint?: WorkflowHint | null;
 }
 
 export interface AiImageResult {

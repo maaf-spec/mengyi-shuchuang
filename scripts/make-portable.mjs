@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 const root = process.cwd();
-const outRoot = path.join(root, 'dist-portable');
-const appName = 'MengYi-ShuChuang-Test';
+const outRoot = path.join(root, 'dist-portable-new');
+const now = new Date();
+const appName = `MengYi-ShuChuang-${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}-${String(now.getMinutes()).padStart(2,'0')}-${String(now.getSeconds()).padStart(2,'0')}`;
 const appDir = path.join(outRoot, appName);
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const appResourcesDir = path.join(appDir, 'resources');
@@ -37,16 +39,22 @@ for (const required of [
 }
 
 ensureInside(root, outRoot);
-fs.rmSync(outRoot, { recursive: true, force: true });
 fs.mkdirSync(electronAppDir, { recursive: true });
 
+const renamedExePath = path.join(appDir, '萌衣数创.exe');
+if (fs.existsSync(appDir)) fs.rmSync(appDir, { recursive: true, force: true });
 fs.cpSync(electronDist, appDir, { recursive: true });
 const exePath = path.join(appDir, 'electron.exe');
-const renamedExePath = path.join(appDir, '萌衣数创.exe');
 if (fs.existsSync(exePath)) fs.renameSync(exePath, renamedExePath);
 
-fs.cpSync(path.join(root, 'dist-renderer'), path.join(electronAppDir, 'dist-renderer'), { recursive: true });
-fs.cpSync(path.join(root, 'dist-electron'), path.join(electronAppDir, 'dist-electron'), { recursive: true });
+const rendererDest = path.join(electronAppDir, 'dist-renderer');
+if (fs.existsSync(rendererDest)) fs.rmSync(rendererDest, { recursive: true, force: true });
+fs.cpSync(path.join(root, 'dist-renderer'), rendererDest, { recursive: true });
+console.log(`Copied dist-renderer to ${rendererDest}`);
+
+const electronDest = path.join(electronAppDir, 'dist-electron');
+if (fs.existsSync(electronDest)) fs.rmSync(electronDest, { recursive: true, force: true });
+fs.cpSync(path.join(root, 'dist-electron'), electronDest, { recursive: true });
 fs.writeFileSync(
   path.join(electronAppDir, 'package.json'),
   JSON.stringify({
@@ -92,3 +100,32 @@ fs.writeFileSync(
 
 console.log(`portable: ${appDir}`);
 console.log(`exe: ${renamedExePath}`);
+
+function psString(value) {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+function zipFolder(sourceDir, zipPath) {
+  if (process.platform !== 'win32') {
+    throw new Error('Portable zip packaging currently requires Windows Compress-Archive.');
+  }
+  if (!fs.existsSync(sourceDir)) {
+    throw new Error(`Missing portable directory: ${sourceDir}`);
+  }
+  if (fs.existsSync(zipPath)) fs.rmSync(zipPath, { force: true });
+
+  const command = [
+    `$source=${psString(sourceDir)}`,
+    `$zip=${psString(zipPath)}`,
+    `Compress-Archive -Path (Join-Path $source '*') -DestinationPath $zip -Force`
+  ].join('; ');
+  execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command], {
+    stdio: 'inherit'
+  });
+}
+
+const releasesDir = path.join(root, 'releases');
+if (!fs.existsSync(releasesDir)) fs.mkdirSync(releasesDir, { recursive: true });
+const zipPath = path.join(releasesDir, `${appName}.zip`);
+zipFolder(appDir, zipPath);
+console.log(`zip: ${zipPath}`);

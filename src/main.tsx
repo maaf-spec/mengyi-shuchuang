@@ -10,35 +10,46 @@ import {
   Compass,
   Download,
   Eraser,
+  Eye,
   Film,
   GripVertical,
   House,
   ImagePlus,
   LayoutDashboard,
+  LayoutGrid,
   Layers,
+  List,
+  Maximize,
   Menu,
+  Minus,
+  MoreHorizontal,
   Network,
   PackageCheck,
   PanelRightClose,
   PanelRightOpen,
   PenLine,
   PersonStanding,
-  Scissors,
+  Plus,
   Route,
   Save,
+  Scan,
+  Scissors,
   Settings,
   Shirt,
   Sparkles,
   Star,
-  SunMoon,
   Wrench,
-  Wand2
+  Wand2,
+  Trash2,
+  X,
+  FileImage
 } from 'lucide-react';
 import { useAppStore } from './store';
-import type { AppSettings, ChannelPlan, ChannelPlanStatus, GalleryItem, ImageConstraintSettings, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PickedVideo, ProductionTask, ProductionTaskStatus, Ratio, UploadedImage } from './types';
+import type { AppSettings, ChannelPlan, ChannelPlanStatus, GalleryItem, ImageConstraintSettings, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, LogoAsset, LogoPlacement, PickedVideo, ProductionTask, ProductionTaskStatus, Ratio, SizeChartColumn, SizeChartRow, UploadedImage } from './types';
 import { assertEndpoint, downloadGalleryItem, endpointPayload, hasNativeRuntime, pickImages, ratioToSize } from './lib/client';
 import { buildBabyProductionWorkbenchText } from './babyWorkbench';
 import {
+  buildDetailAiAnalysisPrompt,
   buildDetailLongImageAnalysisPrompt,
   buildDetailPresetDeckBrief,
   buildDetailPresetSlidePrompt,
@@ -125,37 +136,36 @@ const storyboardGridOptions: Array<Option<StoryboardGridId> & { rows: number; co
 ];
 
 const modules: Array<{ id: ModuleId; label: string; icon: React.ElementType }> = [
-  { id: 'home', label: '一键生产', icon: Compass },
-  { id: 'flatlay', label: '平铺主图', icon: Shirt },
-  { id: 'indoor', label: '场景图', icon: House },
-  { id: 'outdoor', label: '外景图', icon: PersonStanding },
-  { id: 'retouch', label: '修图处理', icon: Scissors },
-  { id: 'designer', label: '款式辅助', icon: Sparkles },
-  { id: 'content', label: '种草内容', icon: PenLine },
-  { id: 'poster', label: '活动海报', icon: LayoutDashboard },
+  { id: 'home', label: '总览', icon: Compass },
+  { id: 'flatlay', label: '平铺摄影', icon: Shirt },
+  { id: 'indoor', label: '室内实拍', icon: House },
+  { id: 'outdoor', label: '室外拍摄', icon: PersonStanding },
+  { id: 'retouch', label: '修图工作室', icon: Scissors },
+  { id: 'designer', label: '设计师', icon: Sparkles },
+  { id: 'content', label: '内容设计', icon: PenLine },
+  { id: 'poster', label: '海报', icon: LayoutDashboard },
   { id: 'detail', label: '详情页', icon: ImagePlus },
-  { id: 'copywriting', label: '上架文案', icon: Route },
-  { id: 'planning', label: '拍摄企划', icon: ClipboardList },
-  { id: 'thinking', label: '图文分析', icon: Brain },
-  { id: 'workspace', label: '交付检查', icon: Network },
-  { id: 'commerce', label: '宝宝服饰专项', icon: PackageCheck },
+  { id: 'copywriting', label: '文案', icon: Route },
+  { id: 'planning', label: '企划大脑', icon: ClipboardList },
+  { id: 'thinking', label: '思维大脑', icon: Brain },
+  { id: 'workspace', label: '生产看板', icon: Network },
+  { id: 'commerce', label: '业务增强', icon: PackageCheck },
   { id: 'video', label: '短视频', icon: Film },
   { id: 'tools', label: '本地工具', icon: Wrench },
-  { id: 'settings', label: '接口设置', icon: Settings }
+  { id: 'settings', label: '设置', icon: Settings }
 ];
 
-const topWorkflowModules: ModuleId[] = ['home', 'flatlay', 'indoor', 'detail', 'video', 'commerce'];
+const topWorkflowModules: ModuleId[] = ['commerce', 'flatlay', 'indoor', 'detail', 'video', 'workspace'];
 
 const sidebarGroups: Array<{ title: string; items: ModuleId[] }> = [
-  { title: '常用生产', items: ['home', 'flatlay', 'indoor', 'detail', 'video'] },
-  { title: '商品资料', items: ['commerce', 'copywriting', 'planning', 'thinking'] },
-  { title: '素材管理', items: ['retouch', 'designer', 'content', 'poster', 'outdoor', 'workspace'] },
-  { title: '系统', items: ['settings', 'tools'] }
+  { title: '生产流程', items: ['home', 'commerce', 'flatlay', 'indoor', 'outdoor', 'detail', 'video'] },
+  { title: '设计与内容', items: ['retouch', 'designer', 'content', 'poster', 'copywriting'] },
+  { title: '管理与工具', items: ['planning', 'thinking', 'workspace', 'tools', 'settings'] }
 ];
 
 const moduleMeta: Record<ModuleId, { headline: string; summary: string; chips: string[] }> = {
   home: { headline: '宝宝服饰电商生产台', summary: '围绕0-3岁宝宝服饰完成主图、场景图、详情页、短视频和上架素材生产。', chips: ['宝宝服饰', '电商上架', '本地资产'] },
-  flatlay: { headline: '服装平铺摄影台', summary: '围绕商品图做平铺、细节锁定和电商级质感优化。', chips: ['平铺摄影', '细节锁定', '电商主图'] },
+  flatlay: { headline: '服装平铺摄影台', summary: '围绕商品图做平铺、细节锁定和电商级质感重建。', chips: ['平铺摄影', '细节锁定', '电商主图'] },
   indoor: { headline: '室内实拍生成台', summary: '把服装参考图转成棚拍、居家、展厅等室内真人实拍图，支持单张和九宫格。', chips: ['真人感', '室内场景', '九宫格'] },
   outdoor: { headline: '室外拍摄生成台', summary: '生成街拍、花园、通勤、度假和轻户外场景图，保持服装一致性和自然光影。', chips: ['外景光影', '街拍', '九宫格'] },
   retouch: { headline: '修图工作室', summary: '处理 AI 精修、模特换图、九宫格精修和局部重绘，结果直接进本地资产库。', chips: ['AI 精修', '换图', '局部重绘'] },
@@ -164,72 +174,14 @@ const moduleMeta: Record<ModuleId, { headline: string; summary: string; chips: s
   poster: { headline: '商业海报生成台', summary: '基于产品图快速生成活动海报、橱窗展示和参考海报复刻。', chips: ['海报', '橱窗', '活动图'] },
   detail: { headline: '详情页批量生成台', summary: '按风格系统连续生成详情页屏幕，结果直接进入本地结果库。', chips: ['详情页', '多屏', '电商素材'] },
   copywriting: { headline: '视觉文案生成台', summary: '把商品图直接拆成卖点、标题、详情页文案和短视频脚本。', chips: ['卖点提炼', '标题关键词', '视频脚本'] },
-  planning: { headline: '企划大脑', summary: '围绕上新、SKU、视觉路线和拍摄计划输出业务企划，资料都保存在本机。', chips: ['上新企划', 'SKU 矩阵', '拍摄计划'] },
+  planning: { headline: '企划大脑', summary: '围绕上新、SKU、视觉路线和拍摄计划输出业务企划，不依赖云端后台同步。', chips: ['上新企划', 'SKU 矩阵', '拍摄计划'] },
   thinking: { headline: '思维大脑', summary: '对参考图和需求做结构化拆解，生成卖点逻辑、风格 DNA、提示词节点和风险检查。', chips: ['视觉拆解', '提示词节点', '风险检查'] },
   workspace: { headline: '生产看板', summary: '集中整理素材、任务、SKU、生产流程、结果编排和交付说明。', chips: ['素材看板', '任务拆解', '交付说明'] },
   commerce: { headline: '服装电商业务增强', summary: '按 1.0.2-1.0.9 路线补齐婴幼儿服装、上架资料、交付检查、详情区块、主图规范、SKU矩阵、美工审核和发布日历。', chips: ['婴幼儿专项', '交付资料包', '版本路线'] },
   video: { headline: '短视频生产台', summary: '用本地视频大师案例库生成故事板，再提交视频任务并自动轮询结果。', chips: ['案例库', '故事板', '视频轮询'] },
-  tools: { headline: '本地文件工具台', summary: '超分、矢量化和视频合并直接走本地引擎，处理结果进入本地资产库。', chips: ['RealESRGAN', 'Vtracer', 'FFmpeg'] },
+  tools: { headline: '本地文件工具台', summary: '超分、矢量化和视频合并直接走本地引擎，不经过云端后台。', chips: ['RealESRGAN', 'Vtracer', 'FFmpeg'] },
   settings: { headline: '模型接口配置', summary: '保存你自己的生图、生视频和视觉分析接口，方便多套配置快速切换。', chips: ['接口存档', '自有中转', '本地保存'] }
 };
-
-type ModuleGuide = {
-  process: string[];
-  tips: string[];
-  progress: string[];
-};
-
-const defaultModuleGuide: ModuleGuide = {
-  process: ['上传商品图', '选择参数', '生成素材', '质检入库'],
-  tips: [
-    '先上传清晰商品图，颜色、图案和扣子要看得清。',
-    '生成前确认比例、场景和颜色/版型锁定。',
-    '生成后重点检查色差、版型变化、畸形和实际像素。'
-  ],
-  progress: ['读取参考图', '锁定颜色和版型', '调用模型生成', '检测像素并入库']
-};
-
-const moduleGuides: Partial<Record<ModuleId, ModuleGuide>> = {
-  flatlay: {
-    process: ['上传平铺图', '锁定细节', '生成主图', '检查像素'],
-    tips: ['优先上传正面平铺图，衣领、袖口、裤脚不要被遮挡。', '宝宝服饰主图建议白底或浅色背景，避免复杂道具。', '出图后检查颜色、印花、扣子数量和面料纹理。'],
-    progress: ['分析平铺参考图', '锁定颜色/版型/图案', '生成电商主图', '检测清晰度并入库']
-  },
-  indoor: {
-    process: ['上传商品图', '选择室内场景', '生成穿着图', '复核自然度'],
-    tips: ['宝宝场景建议柔和自然光、干净床品或婴儿房。', '避免成人化姿势和过度商业大片光影。', '重点检查宝宝比例、手脚、衣服上身松量。'],
-    progress: ['读取商品和场景要求', '建立宝宝穿着关系', '生成室内场景图', '检查人物比例并入库']
-  },
-  outdoor: {
-    process: ['上传商品图', '选择外景', '生成外拍图', '复核光影'],
-    tips: ['外景图要保持服装主体清楚，不让背景抢画面。', '浅色宝宝服饰注意不要偏灰、偏脏或过曝。', '检查衣长、袖长、裤长有没有被动作改掉。'],
-    progress: ['分析服装主体', '匹配自然光外景', '生成外拍画面', '检查光影和版型']
-  },
-  retouch: {
-    process: ['上传待修图', '选择修图方式', '生成精修图', '对照检查'],
-    tips: ['修图只做干净、清晰、质感增强，不改变款式。', '宝宝服饰不要过度锐化，面料要保留柔软感。', '修完对照原图检查色差、图案和结构。'],
-    progress: ['读取原图', '执行局部优化', '保留结构和颜色', '输出精修结果']
-  },
-  designer: {
-    process: ['上传灵感图', '选择设计任务', '生成方案', '保存款式'],
-    tips: ['设计延展要明确保留点和可变化点。', '0-3岁款式优先安全、易穿脱、亲肤和活动方便。', '生成方案后记录面料、月龄、颜色和工艺。'],
-    progress: ['提取款式元素', '匹配宝宝服饰规则', '生成设计方案', '保存设计资产']
-  },
-  poster: {
-    process: ['上传商品图', '选择活动主题', '生成海报', '检查文字'],
-    tips: ['宝宝服饰海报背景要干净，文字不要压住商品细节。', '活动氛围可以柔和，但不要牺牲颜色准确度。', '导出前检查平台比例和主视觉主体大小。'],
-    progress: ['读取商品主体', '匹配活动主题', '生成海报画面', '检查构图和文字空间']
-  },
-  video: {
-    process: ['上传主图', '选择镜头方案', '生成视频', '检查封面'],
-    tips: ['视频建议先做5-8秒短展示，再做15秒种草版。', '镜头运动要慢，突出柔软、亲肤、穿脱便利。', '生成后检查衣服是否变形、颜色是否跳变。'],
-    progress: ['分析商品主图', '组织镜头节奏', '调用视频模型', '生成视频资产']
-  }
-};
-
-function getModuleGuide(moduleId?: ModuleId): ModuleGuide {
-  return moduleId ? moduleGuides[moduleId] || defaultModuleGuide : defaultModuleGuide;
-}
 
 function optionValue<T extends string>(option: Option<T>): T {
   return (option.value ?? option.id ?? option.name ?? option.label) as T;
@@ -469,6 +421,8 @@ function PromptTemplatePanel(props: {
   );
 }
 
+const REFERENCE_LABEL_SUGGESTIONS = ['正面', '背面', '侧面', '领口', '袖口', '裆部', '脚口', '面料', '印花', '吊牌'];
+
 function ImagePicker(props: { images: UploadedImage[]; setImages: (images: UploadedImage[]) => void; max?: number; label?: string; targetModule?: string }) {
   const max = props.max ?? 10;
   const gallery = useAppStore((state) => state.gallery);
@@ -484,9 +438,6 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
     const deduped = images.filter((image, index, list) => list.findIndex((item) => item.dataUrl === image.dataUrl) === index);
     props.setImages(deduped.slice(-max));
   };
-  const removeImage = (imageId: string) => {
-    props.setImages(props.images.filter((image) => image.id !== imageId));
-  };
   const add = async () => {
     const picked = await pickImages();
     setLimitedImages([...props.images, ...picked]);
@@ -495,8 +446,21 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
     if (!item.dataUrl) return;
     setLimitedImages([
       ...props.images.filter((image) => image.dataUrl !== item.dataUrl),
-      { id: crypto.randomUUID(), filename: item.filename, dataUrl: item.dataUrl }
+      { 
+        id: crypto.randomUUID(), 
+        filename: item.filename, 
+        dataUrl: item.dataUrl,
+        referenceNote: item.note
+      }
     ]);
+  };
+  const updateImageField = (id: string, field: 'referenceLabel' | 'referenceNote', value: string) => {
+    props.setImages(props.images.map((img) => 
+      img.id === id ? { ...img, [field]: value } : img
+    ));
+  };
+  const removeImage = (id: string) => {
+    props.setImages(props.images.filter((img) => img.id !== id));
   };
   React.useEffect(() => {
     const pending = consumePendingAssetUses(targetModule);
@@ -508,13 +472,6 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
   }, [pendingAssetUses, targetModule, consumePendingAssetUses, props.images]);
   return (
     <div className="uploader">
-      <div className="uploader-head">
-        <div>
-          <strong>参考素材</strong>
-          <span>{targetModule} · 已选 {props.images.length}/{max}</span>
-        </div>
-        <b className={props.images.length > 0 ? 'ok' : ''}>{props.images.length > 0 ? '已就绪' : '待上传'}</b>
-      </div>
       <div className="upload-actions">
         <button className="btn" type="button" onClick={add}>
           <ImagePlus size={16} /> {props.label || '上传参考图'}
@@ -526,28 +483,62 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
           <Eraser size={16} /> 清空
         </button>
       </div>
-      {props.images.length === 0 ? (
-        <div className="uploader-empty">
-          <b>先放入商品参考图</b>
-          <span>建议上传正面平铺、细节局部或你想保持版型和颜色一致的商品图。生成结果会更稳定。</span>
-          <div className="empty-tiles">{Array.from({ length: 6 }).map((_, index) => <i key={index} />)}</div>
-        </div>
-      ) : (
-        <div className="thumb-grid">
-          {props.images.map((img) => (
-            <button className="thumb-card" key={img.id} type="button" title={`移除 ${img.filename}`} onClick={() => removeImage(img.id)}>
+      <div className="reference-card-list">
+        {props.images.map((img, idx) => (
+          <div key={img.id} className="reference-card">
+            <div className="reference-card-thumb">
               <img src={img.dataUrl} alt={img.filename} />
-              <span>{img.filename}</span>
-            </button>
-          ))}
-        </div>
-      )}
+            </div>
+            <div className="reference-card-body">
+              <div className="reference-card-name">{idx + 1}. {img.filename}</div>
+              <div className="reference-card-fields">
+                <div className="reference-card-field">
+                  <label>角度/部位</label>
+                  <input
+                    type="text"
+                    value={img.referenceLabel || ''}
+                    onChange={(e) => updateImageField(img.id, 'referenceLabel', e.target.value)}
+                    placeholder="正面/背面/侧面..."
+                  />
+                </div>
+                <div className="reference-card-field">
+                  <label>备注</label>
+                  <textarea
+                    value={img.referenceNote || ''}
+                    onChange={(e) => updateImageField(img.id, 'referenceNote', e.target.value)}
+                    placeholder="补充说明..."
+                    rows={1}
+                  />
+                </div>
+                <div className="reference-label-suggestions">
+                  {REFERENCE_LABEL_SUGGESTIONS.map((label) => (
+                    <button
+                      key={label}
+                      type="button"
+                      className="reference-label-suggestion"
+                      onClick={() => updateImageField(img.id, 'referenceLabel', label)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="reference-card-actions">
+              <button
+                type="button"
+                className="reference-card-delete"
+                onClick={() => removeImage(img.id)}
+                title="删除这张参考图"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
       {assetsOpen && (
         <div className="asset-picker">
-          <div className="asset-picker-head">
-            <strong>从本地资产库加入</strong>
-            <span>可选 {galleryImages.length} 张</span>
-          </div>
           <div className="asset-picker-grid">
             {galleryImages.map((item) => (
               <button className="asset-pick-card" type="button" key={item.id} onClick={() => addFromGallery(item)} title={`${item.moduleName} / ${item.filename}`}>
@@ -562,8 +553,117 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
   );
 }
 
+function LogoPicker(props: { logo: LogoAsset | null; setLogo: (logo: LogoAsset | null) => void }) {
+  const handleUpload = async () => {
+    const picked = await pickImages();
+    if (picked.length > 0) {
+      const file = picked[0];
+      props.setLogo({
+        id: crypto.randomUUID(),
+        filename: file.filename,
+        dataUrl: file.dataUrl,
+        placement: 'top_right'
+      });
+    }
+  };
+  const handlePlacementChange = (placement: LogoPlacement) => {
+    if (props.logo) {
+      props.setLogo({ ...props.logo, placement });
+    }
+  };
+  const handleDelete = () => {
+    props.setLogo(null);
+  };
+  return (
+    <div className="logo-picker">
+      <div className="logo-picker-header">
+        <span className="logo-picker-title">品牌 Logo</span>
+      </div>
+      {props.logo ? (
+        <div className="logo-picker-content">
+          <div className="logo-thumb">
+            <img src={props.logo.dataUrl} alt={props.logo.filename} />
+          </div>
+          <div className="logo-fields">
+            <div className="logo-filename">{props.logo.filename}</div>
+            <select
+              className="logo-placement-select"
+              value={props.logo.placement}
+              onChange={(e) => handlePlacementChange(e.target.value as LogoPlacement)}
+            >
+              {Object.entries(LOGO_PLACEMENT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="logo-actions">
+            <button type="button" className="logo-delete-btn" onClick={handleDelete} title="删除 Logo">
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="logo-upload-btn" onClick={handleUpload}>
+          <ImagePlus size={14} /> 上传 Logo
+        </button>
+      )}
+    </div>
+  );
+}
+
 function PromptPreview({ prompt }: { prompt: string }) {
   return <textarea className="prompt-preview" value={prompt} readOnly />;
+}
+
+function buildReferenceImageContext(images: UploadedImage[]): string {
+  if (!images || images.length === 0) return '';
+  let result = '\n\n参考图说明：';
+  images.forEach((img, idx) => {
+    const label = img.referenceLabel?.trim() || '未指定';
+    const note = img.referenceNote?.trim() || '未指定';
+    result += `\n${idx + 1}. ${img.filename}\n   角度/部位：${label}\n   备注：${note}`;
+  });
+  return result;
+}
+
+const LOGO_PLACEMENT_LABELS: Record<LogoPlacement, string> = {
+  none: '不放置',
+  top_left: '左上角',
+  top_right: '右上角',
+  bottom_left: '左下角',
+  bottom_right: '右下角',
+  top_center: '顶部居中',
+  bottom_center: '底部居中'
+};
+
+function buildLogoContext(logo: LogoAsset | null): string {
+  if (!logo || logo.placement === 'none') return '';
+  const placementLabel = LOGO_PLACEMENT_LABELS[logo.placement];
+  return `
+
+品牌 Logo 要求：
+- Logo 文件：${logo.filename}
+- 放置位置：${placementLabel}
+- Logo 只作为小型品牌标识，不要变成衣服图案，不要大面积铺满，不要影响商品主体。`;
+}
+
+function buildSizeChartContext(columns: SizeChartColumn[], rows: SizeChartRow[]): string {
+  if (!columns || columns.length === 0 || !rows || rows.length === 0) return '';
+  let hasData = false;
+  rows.forEach(row => {
+    columns.forEach(col => {
+      if (row.values[col.id]?.trim()) hasData = true;
+    });
+  });
+  if (!hasData) return '';
+  let result = '\n\n尺码表参考：\n';
+  result += '| ' + columns.map(col => col.label).join(' | ') + ' |\n';
+  result += '| ' + columns.map(() => '-').join(' | ') + ' |\n';
+  rows.forEach(row => {
+    result += '| ' + columns.map(col => row.values[col.id]?.trim() || '-').join(' | ') + ' |\n';
+  });
+  result += '\n提示：尺码表只作为详情页内容参考，必须尊重用户填写的数据，不要自行编造尺码。';
+  return result;
 }
 
 const defaultImageConstraints: ImageConstraintSettings = {
@@ -599,33 +699,6 @@ function withImageConstraints(prompt: string, settings: AppSettings): string {
   return `${prompt}\n${lines.join('\n')}`;
 }
 
-function withWorkflowHint(prompt: string, moduleId: ModuleId, hint = useAppStore.getState().activeWorkflowHint): string {
-  if (!hint || hint.targetModule !== moduleId) return prompt;
-  return [
-    prompt,
-    '',
-    '[CURRENT WORKFLOW STEP - APPLY TO THIS TASK]',
-    `Source: ${hint.source}`,
-    `Step: ${hint.title}`,
-    `Operator brief: ${hint.detail}`,
-    'Use this brief as the current production context. Keep the baby clothing product true to reference, soft, safe, color-accurate, construction-locked and ecommerce-ready.'
-  ].join('\n');
-}
-
-function markWorkflowStepReady(moduleId: ModuleId, linkedAssetId?: string) {
-  const store = useAppStore.getState();
-  const hint = store.activeWorkflowHint;
-  if (!hint || hint.targetModule !== moduleId || !hint.taskId) return;
-  store.updateProductionTask(hint.taskId, { status: 'review', linkedAssetId });
-  store.setActiveWorkflowHint({
-    targetModule: hint.targetModule,
-    title: hint.title,
-    source: hint.source,
-    taskId: hint.taskId,
-    detail: `${hint.detail}；结果已生成，任务已进入待审核。`
-  });
-}
-
 function ImageConstraintPanel() {
   const settings = useAppStore((state) => state.settings);
   const updateSettings = useAppStore((state) => state.updateSettings);
@@ -633,60 +706,9 @@ function ImageConstraintPanel() {
   const updateConstraint = (patch: Partial<ImageConstraintSettings>) => {
     updateSettings({ imageConstraints: { ...constraints, ...patch } });
   };
-  const applyBabyPreset = () => {
-    updateConstraint({
-      enabled: true,
-      lockColor: true,
-      lockPattern: true,
-      lockConstruction: true,
-      cleanCommercial: true,
-      babySafety: true,
-      qualityReport: true,
-      extraNegative: [
-        'no color shift, no changed pattern, no changed garment structure',
-        'no extra buttons, no missing snaps, no unsafe small accessories',
-        'no adult-like baby pose, no stretched body proportion, no distorted hands or feet',
-        'no dirty background, no over-saturated fluorescent color, no harsh shadow'
-      ].join(', ')
-    });
-  };
-  const applyFaithfulPreset = () => {
-    updateConstraint({
-      enabled: true,
-      lockColor: true,
-      lockPattern: true,
-      lockConstruction: true,
-      cleanCommercial: true,
-      babySafety: constraints.babySafety,
-      qualityReport: true,
-      extraNegative: [
-        'strictly preserve original color, silhouette, fabric texture, print and trims',
-        'no redesign, no style change, no extra decoration, no missing garment detail',
-        'no blur, no low resolution, no watermark, no text artifacts'
-      ].join(', ')
-    });
-  };
-  const presetScore = [
-    constraints.enabled,
-    constraints.lockColor,
-    constraints.lockPattern,
-    constraints.lockConstruction,
-    constraints.cleanCommercial,
-    constraints.babySafety,
-    constraints.qualityReport
-  ].filter(Boolean).length;
   return (
     <details className="constraint-panel">
       <summary>全局生图约束</summary>
-      <div className="constraint-presets">
-        <button className="asset-action-btn" type="button" onClick={applyBabyPreset}>
-          宝宝服饰电商预设
-        </button>
-        <button className="asset-action-btn" type="button" onClick={applyFaithfulPreset}>
-          高保真复核预设
-        </button>
-        <span><b>{presetScore}/7</b> 当前约束已开启</span>
-      </div>
       <div className="constraint-grid">
         <label><input type="checkbox" checked={constraints.enabled} onChange={(event) => updateConstraint({ enabled: event.target.checked })} /> 启用</label>
         <label><input type="checkbox" checked={constraints.lockColor} onChange={(event) => updateConstraint({ lockColor: event.target.checked })} /> 颜色锁定</label>
@@ -752,560 +774,9 @@ function resolutionStatus(item: GalleryItem): string {
   return `${actual} / ${ok ? '达标' : `低于${item.targetResolution || '目标'}`}`;
 }
 
-function assetResolutionLevel(item: GalleryItem): QualityLevel {
-  if (item.type !== 'image') return 'warn';
-  if (!item.width || !item.height) return 'warn';
-  const target = parseSizeValue(item.targetSize);
-  if (!target) return 'ok';
-  return item.width >= target.width && item.height >= target.height ? 'ok' : 'bad';
-}
-
-function assetResolutionAdvice(item: GalleryItem): string {
-  const level = assetResolutionLevel(item);
-  if (level === 'ok') return '可用于当前目标规格';
-  if (level === 'bad') return '建议重生成或超分放大';
-  return '等待检测真实像素';
-}
-
-function buildBabyAssetReviewNote(args: {
-  moduleId: ModuleId;
-  moduleName: string;
-  ratio: Ratio;
-  targetSize: string;
-  width?: number;
-  height?: number;
-  settings: AppSettings;
-  prompt: string;
-}): string {
-  const target = parseSizeValue(args.targetSize);
-  const pixelOk = Boolean(args.width && args.height && target && args.width >= target.width && args.height >= target.height);
-  const constraints = imageConstraints(args.settings);
-  const moduleChecks: Partial<Record<ModuleId, string[]>> = {
-    flatlay: ['白底/浅底是否干净', '领口/袖口/裤脚是否与原图一致', '印花、扣子、包边数量是否变化'],
-    indoor: ['宝宝比例是否自然', '姿势是否非成人化', '服装松量是否真实舒适'],
-    outdoor: ['自然光是否柔和', '背景是否抢主体', '浅色衣服是否偏灰或过曝'],
-    retouch: ['是否只做精修不改款', '面料柔软感是否保留', '颜色是否偏离原图'],
-    designer: ['是否保留安全结构', '是否方便穿脱和活动', '工艺变化是否适合0-3岁'],
-    poster: ['文字是否遮挡商品', '主体是否足够清楚', '活动氛围是否影响真实颜色'],
-    video: ['前后帧颜色是否跳变', '衣服结构是否变形', '封面是否能看清主商品']
-  };
-  const checks = [
-    `像素：${args.width && args.height ? `${args.width}x${args.height}` : '未检测'} / 目标 ${args.targetSize}${pixelOk ? '，达标' : '，需复核'}`,
-    `锁定：${constraints.enabled && constraints.lockColor ? '颜色' : '未锁色'}、${constraints.lockPattern ? '图案' : '未锁图案'}、${constraints.lockConstruction ? '版型' : '未锁版型'}`,
-    '宝宝安全：检查小零件、暗扣/拉链、领口袖口是否有勒感或尖锐风险',
-    '材质细节：检查纯棉/纱布/针织/蕾丝/刺绣/印花纹理是否清楚',
-    ...(moduleChecks[args.moduleId] || [])
-  ];
-  if (/宝宝|婴幼儿|0-3|月龄|亲肤|安全/.test(args.prompt)) {
-    checks.push('提示词已包含宝宝服饰语境，仍需人工复核色差和结构。');
-  } else {
-    checks.push('提示词缺少宝宝服饰语境，建议补月龄、亲肤、安全、版型锁定。');
-  }
-  return [`${args.moduleName} 生成后复核`, ...checks.map((item) => `- ${item}`)].join('\n');
-}
-
-function babyAssetTags(moduleId: ModuleId, settings: AppSettings): string[] {
-  const constraints = imageConstraints(settings);
-  return [
-    '宝宝服饰',
-    '待复核',
-    constraints.lockColor ? '锁色' : '未锁色',
-    constraints.lockConstruction ? '锁版型' : '未锁版型',
-    constraints.babySafety ? '安全约束' : '补安全约束',
-    moduleId
-  ];
-}
-
-function estimateDataUrlBytes(dataUrl?: string): number | null {
-  if (!dataUrl) return null;
-  const base64 = dataUrl.split(',')[1] || '';
-  if (!base64) return null;
-  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
-  return Math.max(0, Math.floor(base64.length * 0.75) - padding);
-}
-
-function formatFileSize(bytes: number | null): string {
-  if (bytes === null) return '未知大小';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
-}
-
-function formatAssetTime(value: number): string {
-  return new Date(value).toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-}
-
-function promptSummary(prompt: string): string {
-  const normalized = prompt.replace(/\s+/g, ' ').trim();
-  return normalized.length > 80 ? `${normalized.slice(0, 80)}...` : normalized || '无提示词记录';
-}
-
-type QualityLevel = 'ok' | 'warn' | 'bad';
-
-interface QualityCheckItem {
-  label: string;
-  level: QualityLevel;
-  detail: string;
-}
-
-interface AssetQualityAuditRow {
-  item: GalleryItem;
-  checks: QualityCheckItem[];
-  score: number;
-  riskCount: number;
-  warnCount: number;
-  issueCount: number;
-  pixelLevel: QualityLevel;
-}
-
-function qualityLevelText(level: QualityLevel): string {
-  if (level === 'ok') return '通过';
-  if (level === 'warn') return '待补';
-  return '风险';
-}
-
-function pixelTargetSummary(settings: AppSettings, ratio: Ratio = '1:1'): string {
-  return `${settings.imageResolution} / ${ratioToSize(ratio, settings.imageResolution)}`;
-}
-
-function buildBabyQualityChecks(args: {
-  settings: AppSettings;
-  gallery?: GalleryItem[];
-  referenceCount?: number;
-  sku?: string;
-  productName?: string;
-  category?: string;
-  fabric?: string;
-  colors?: string;
-  sizes?: string;
-  sellingPoints?: string;
-  note?: string;
-  ratio?: Ratio;
-}): QualityCheckItem[] {
-  const constraints = imageConstraints(args.settings);
-  const gallery = args.gallery || [];
-  const imageAssets = gallery.filter((item) => item.type === 'image');
-  const latestImage = [...imageAssets].sort((a, b) => b.createdAt - a.createdAt)[0];
-  const target = parseSizeValue(latestImage?.targetSize || ratioToSize(args.ratio || '1:1', args.settings.imageResolution));
-  const actualOk = Boolean(latestImage?.width && latestImage?.height && target && latestImage.width >= target.width && latestImage.height >= target.height);
-  const hasProductBase = Boolean((args.productName || args.sku || '').trim());
-  const hasCategory = Boolean((args.category || '').trim());
-  const hasFabric = Boolean((args.fabric || '').trim());
-  const hasColors = Boolean((args.colors || '').trim());
-  const hasSizes = Boolean((args.sizes || '').trim());
-  const safetyText = `${args.sellingPoints || ''}\n${args.note || ''}`;
-  const hasSafety = /安全|A类|亲肤|柔软|透气|不勒|暗扣|无骨|无荧光|无小零件|换尿布|裆部/.test(safetyText);
-  const referenceCount = args.referenceCount ?? 0;
-  return [
-    {
-      label: '商品资料',
-      level: hasProductBase && hasCategory ? 'ok' : 'warn',
-      detail: hasProductBase && hasCategory ? '已填写商品名/SKU和品类。' : '建议补商品名、SKU或品类，避免生成结果无法归档。'
-    },
-    {
-      label: '面料与颜色',
-      level: hasFabric && hasColors ? 'ok' : 'warn',
-      detail: hasFabric && hasColors ? '已提供面料和颜色，适合锁定质感与色差。' : '建议补面料和颜色，宝宝服饰浅色系容易偏灰或偏荧光。'
-    },
-    {
-      label: '尺码/月龄',
-      level: hasSizes ? 'ok' : 'warn',
-      detail: hasSizes ? '已有尺码信息，可用于详情页和上架资料。' : '建议补 0-3岁月龄或尺码段，减少客服咨询成本。'
-    },
-    {
-      label: '参考图',
-      level: referenceCount > 0 || imageAssets.length > 0 ? 'ok' : 'bad',
-      detail: referenceCount > 0 || imageAssets.length > 0 ? `已有 ${referenceCount || imageAssets.length} 个参考素材。` : '缺少参考图时，颜色、版型、图案一致性不可控。'
-    },
-    {
-      label: '颜色/版型锁定',
-      level: constraints.enabled && constraints.lockColor && constraints.lockPattern && constraints.lockConstruction ? 'ok' : 'bad',
-      detail: constraints.enabled && constraints.lockColor && constraints.lockPattern && constraints.lockConstruction ? '全局锁色、锁图案、锁结构已开启。' : '建议开启全局锁色、锁图案、锁结构，避免 AI 改款。'
-    },
-    {
-      label: '宝宝安全表达',
-      level: constraints.babySafety && hasSafety ? 'ok' : 'warn',
-      detail: constraints.babySafety && hasSafety ? '宝宝安全约束和安全卖点都已覆盖。' : '建议开启宝宝安全约束，并补亲肤、不勒、暗扣、换尿布等真实卖点。'
-    },
-    {
-      label: '实际像素',
-      level: latestImage ? (actualOk ? 'ok' : 'bad') : 'warn',
-      detail: latestImage
-        ? `${latestImage.filename}：${resolutionStatus(latestImage)}`
-        : `当前目标 ${pixelTargetSummary(args.settings, args.ratio || '1:1')}，生成后会显示真实像素。`
-    }
-  ];
-}
-
-function buildBabyAssetQualityChecks(item: GalleryItem, settings: AppSettings): QualityCheckItem[] {
-  const constraints = imageConstraints(settings);
-  const target = parseSizeValue(item.targetSize || item.targetResolution || ratioToSize('1:1', settings.imageResolution));
-  const actualOk = item.type !== 'image' || Boolean(item.width && item.height && target && item.width >= target.width && item.height >= target.height);
-  const searchable = [item.filename, item.moduleName, item.prompt, item.note, item.tags?.join(' ')].filter(Boolean).join('\n');
-  const hasBabyContext = /宝宝|婴幼儿|婴儿|0-3|月龄|亲肤|安全/.test(searchable);
-  const hasLockContext = /颜色不偏|版型不变|锁色|锁版型|锁图案|锁结构|不改变|一致/.test(searchable);
-  const hasDetailContext = /细节|领口|袖口|裆部|暗扣|扣子|拉链|刺绣|蕾丝|面料|纹理|印花/.test(searchable);
-  const hasSafetyContext = /安全|亲肤|柔软|透气|不勒|无骨|暗扣|换尿布|无荧光|无小零件/.test(searchable);
-  const hasReviewNote = /质检|复核|检查|颜色|版型|像素/.test(item.note || '');
-  return [
-    {
-      label: '实际像素',
-      level: item.type === 'image' ? (actualOk ? 'ok' : 'bad') : 'warn',
-      detail: item.type === 'image'
-        ? `${resolutionStatus(item)}；目标 ${target ? `${target.width} x ${target.height}` : item.targetResolution || settings.imageResolution}`
-        : '非图片素材无需像素检查，发布前请检查平台格式。'
-    },
-    {
-      label: '宝宝服饰语境',
-      level: hasBabyContext ? 'ok' : 'warn',
-      detail: hasBabyContext ? '素材记录包含宝宝服饰、月龄或安全相关信息。' : '建议补宝宝服饰、月龄或使用场景标签，方便后续检索和复核。'
-    },
-    {
-      label: '颜色/版型一致',
-      level: constraints.lockColor && constraints.lockConstruction && hasLockContext ? 'ok' : 'warn',
-      detail: constraints.lockColor && constraints.lockConstruction && hasLockContext ? '锁色、锁版型信息已覆盖。' : '建议检查是否改色、改版型、改印花，并在备注里写明复核结论。'
-    },
-    {
-      label: '关键细节',
-      level: hasDetailContext ? 'ok' : 'warn',
-      detail: hasDetailContext ? '已包含领口、袖口、面料、扣子或工艺细节线索。' : '建议补领口、袖口、裆部暗扣、面料纹理等细节图或备注。'
-    },
-    {
-      label: '安全卖点',
-      level: constraints.babySafety && hasSafetyContext ? 'ok' : 'warn',
-      detail: constraints.babySafety && hasSafetyContext ? '宝宝安全约束和安全卖点已覆盖。' : '建议补亲肤、不勒、透气、暗扣、方便换尿布等家长关心点。'
-    },
-    {
-      label: '复核记录',
-      level: hasReviewNote ? 'ok' : 'warn',
-      detail: hasReviewNote ? '已有质检或复核备注。' : '建议生成后记录色差、畸形、模糊、扣子/印花是否变化。'
-    }
-  ];
-}
-
-function buildBabyAssetQualityReport(rows: AssetQualityAuditRow[], scope: string): string {
-  const riskyRows = rows.filter((row) => row.riskCount > 0);
-  const warningRows = rows.filter((row) => row.warnCount > 0);
-  const passedRows = rows.filter((row) => row.issueCount === 0);
-  const lines = [
-    '萌衣数创生成结果质检报告',
-    `范围：${scope}`,
-    `生成时间：${new Date().toLocaleString('zh-CN')}`,
-    '',
-    `素材数量：${rows.length}`,
-    `风险素材：${riskyRows.length}`,
-    `待补素材：${warningRows.length}`,
-    `通过素材：${passedRows.length}`,
-    ''
-  ];
-  rows.forEach((row, index) => {
-    lines.push(`## ${index + 1}. ${row.item.filename}`);
-    lines.push(`模块：${row.item.moduleName || '未记录'}`);
-    lines.push(`类型：${row.item.type}`);
-    lines.push(`像素：${resolutionStatus(row.item)}`);
-    lines.push(`文件大小：${formatFileSize(estimateDataUrlBytes(row.item.dataUrl))}`);
-    lines.push(`质检得分：${row.score}分`);
-    lines.push(`风险/待补：${row.riskCount}/${row.warnCount}`);
-    row.checks.forEach((check) => {
-      lines.push(`- ${check.label}【${qualityLevelText(check.level)}】：${check.detail}`);
-    });
-    if (row.item.note) lines.push(`备注：${row.item.note}`);
-    lines.push('');
-  });
-  lines.push('返修建议：优先处理风险素材，再补齐待补素材的备注、标签、像素或宝宝服饰安全信息。');
-  return lines.join('\n');
-}
-
-function BabyQualityPanel(props: {
-  title?: string;
-  checks: QualityCheckItem[];
-  compact?: boolean;
-}) {
-  const score = props.checks.length
-    ? Math.round((props.checks.filter((item) => item.level === 'ok').length / props.checks.length) * 100)
-    : 0;
-  const riskCount = props.checks.filter((item) => item.level === 'bad').length;
-  return (
-    <section className={`baby-quality-panel ${props.compact ? 'compact' : ''}`}>
-      <div className="baby-quality-head">
-        <div>
-          <span className="eyebrow">本地质检</span>
-          <strong>{props.title || '宝宝服饰生成检查'}</strong>
-        </div>
-        <b className={riskCount > 0 ? 'warn' : 'ok'}>{score}分</b>
-      </div>
-      <div className="baby-quality-grid">
-        {props.checks.map((item) => (
-          <div className={`baby-quality-item ${item.level}`} key={item.label}>
-            {item.level === 'ok' ? <CheckCircle2 size={16} /> : <AlertTriangle size={16} />}
-            <div>
-              <strong>{item.label}<span>{qualityLevelText(item.level)}</span></strong>
-              <p>{item.detail}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-const babyFlowStepKeywords = ['平铺白底主图', '宝宝场景图', '细节镜头', '详情页区块', '平台上架文案', '生成结果质检'];
-const babyFlowStepTargets: Record<string, ModuleId> = {
-  平铺白底主图: 'flatlay',
-  宝宝场景图: 'indoor',
-  细节镜头: 'flatlay',
-  详情页区块: 'detail',
-  平台上架文案: 'copywriting',
-  生成结果质检: 'workspace'
-};
-const babyFlowAssetTypes: Record<string, Array<GalleryItem['type']>> = {
-  平铺白底主图: ['image'],
-  宝宝场景图: ['image'],
-  细节镜头: ['image'],
-  详情页区块: ['image', 'text'],
-  平台上架文案: ['text'],
-  生成结果质检: ['text']
-};
-
-function nextProductionStatus(status: ProductionTaskStatus): ProductionTaskStatus {
-  if (status === 'todo') return 'doing';
-  if (status === 'doing') return 'review';
-  if (status === 'review') return 'done';
-  return 'done';
-}
-
-function AssetPreviewModal(props: { item: GalleryItem; items?: GalleryItem[]; onSelect?: (item: GalleryItem) => void; onClose: () => void }) {
-  const settings = useAppStore((state) => state.settings);
-  const fileSize = formatFileSize(estimateDataUrlBytes(props.item.dataUrl));
-  const resolution = props.item.width && props.item.height ? `${props.item.width} x ${props.item.height}` : '未检测';
-  const ratio = props.item.width && props.item.height ? (props.item.width / props.item.height).toFixed(2) : '未知';
-  const qualityChecks = buildBabyAssetQualityChecks(props.item, settings);
-  const items = props.items?.length ? props.items : [props.item];
-  const previewIndex = Math.max(0, items.findIndex((item) => item.id === props.item.id));
-  const previewCount = items.length;
-  const switchPreview = React.useCallback((direction: -1 | 1) => {
-    if (!props.onSelect || previewCount <= 1) return;
-    const nextIndex = (previewIndex + direction + previewCount) % previewCount;
-    props.onSelect(items[nextIndex]);
-  }, [items, previewCount, previewIndex, props.onSelect]);
-  React.useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') props.onClose();
-      if (event.key === 'ArrowLeft') switchPreview(-1);
-      if (event.key === 'ArrowRight') switchPreview(1);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [props.onClose, switchPreview]);
-  return (
-    <div className="asset-preview-modal" role="dialog" aria-modal="true" onClick={props.onClose}>
-      <div className="asset-preview-shell" onClick={(event) => event.stopPropagation()}>
-        <div className="asset-preview-head">
-          <div>
-            <strong>{props.item.filename}</strong>
-            <span>{props.item.moduleName} · {previewIndex + 1}/{previewCount}</span>
-          </div>
-          <button className="btn ghost" type="button" onClick={props.onClose}>关闭</button>
-        </div>
-        <div className="asset-preview-body">
-          {previewCount > 1 && (
-            <button className="asset-preview-nav prev" type="button" title="上一张" onClick={() => switchPreview(-1)}>
-              <ChevronLeft size={24} />
-            </button>
-          )}
-          {props.item.type === 'image' && props.item.dataUrl && <img src={props.item.dataUrl} alt={props.item.filename} />}
-          {props.item.type === 'video' && props.item.dataUrl && <video src={props.item.dataUrl} controls autoPlay />}
-          {props.item.text && <pre>{props.item.text}</pre>}
-          {previewCount > 1 && (
-            <button className="asset-preview-nav next" type="button" title="下一张" onClick={() => switchPreview(1)}>
-              <ChevronRight size={24} />
-            </button>
-          )}
-        </div>
-        <div className="asset-preview-info">
-          <span><b>分辨率</b>{resolution}</span>
-          <span><b>比例</b>{ratio}</span>
-          <span><b>文件大小</b>{fileSize}</span>
-          <span><b>类型</b>{props.item.type}</span>
-          <span><b>生成时间</b>{formatAssetTime(props.item.createdAt)}</span>
-          <span><b>目标</b>{props.item.targetResolution || props.item.targetSize || '未指定'}</span>
-          <p><b>提示词摘要</b>{promptSummary(props.item.prompt)}</p>
-        </div>
-        <div className="asset-preview-quality">
-          <BabyQualityPanel title="当前素材质检" checks={qualityChecks} compact />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function BabyFlowQueuePanel(props: {
-  tasks: ProductionTask[];
-  gallery: GalleryItem[];
-  updateTask: (taskId: string, patch: Partial<ProductionTask>) => void;
-  createFlow: () => void;
-  saveReport?: () => void;
-  exportPack?: () => void;
-  approveReady?: () => void;
-  onSelectModule?: (moduleId: ModuleId) => void;
-  onEnterStep?: (step: string, task?: ProductionTask) => void;
-}) {
-  const [previewAsset, setPreviewAsset] = React.useState<GalleryItem | null>(null);
-  const [showOnlyGaps, setShowOnlyGaps] = React.useState(false);
-  const flowTasks = babyFlowStepKeywords.map((keyword) => {
-    const task = props.tasks.find((item) => item.title.includes(keyword) || item.note?.includes(keyword));
-    const bindableAssets = props.gallery
-      .filter((asset) => (babyFlowAssetTypes[keyword] || ['image', 'text', 'video']).includes(asset.type))
-      .slice(0, 80);
-    const linkedAsset = task?.linkedAssetId ? props.gallery.find((asset) => asset.id === task.linkedAssetId) : undefined;
-    const requiredTypes = babyFlowAssetTypes[keyword] || ['image', 'text', 'video'];
-    const gapReason = !task
-      ? '缺任务'
-      : !task.linkedAssetId
-        ? requiredTypes.includes('image') && !requiredTypes.includes('text')
-          ? '缺图片'
-          : requiredTypes.includes('text') && !requiredTypes.includes('image')
-            ? '缺文案'
-            : '缺产出'
-        : task.status === 'review'
-          ? '待复核'
-          : task.status === 'done'
-            ? '已完成'
-            : '待推进';
-    return { keyword, task, bindableAssets, linkedAsset, gapReason };
-  });
-  const existingCount = flowTasks.filter((item) => item.task).length;
-  const doneCount = flowTasks.filter((item) => item.task?.status === 'done').length;
-  const linkedCount = flowTasks.filter((item) => Boolean(item.task?.linkedAssetId)).length;
-  const reviewCount = flowTasks.filter((item) => item.task?.status === 'review').length;
-  const missingCount = flowTasks.filter((item) => !item.task || !item.task.linkedAssetId).length;
-  const visibleFlowTasks = showOnlyGaps ? flowTasks.filter((item) => item.gapReason !== '已完成') : flowTasks;
-  const previewAssets = flowTasks.map((item) => item.linkedAsset).filter((item): item is GalleryItem => Boolean(item));
-  return (
-    <section className="baby-flow-queue">
-      <div className="baby-quality-head">
-        <div>
-          <span className="eyebrow">执行队列</span>
-          <strong>宝宝服饰一键生产流</strong>
-        </div>
-        <b className={doneCount === flowTasks.length ? 'ok' : 'warn'}>{doneCount}/{flowTasks.length}</b>
-      </div>
-      <div className="baby-flow-summary">
-        <span><b>{existingCount}</b>已建任务</span>
-        <span><b>{linkedCount}</b>已绑产出</span>
-        <span><b>{reviewCount}</b>待审核</span>
-        <span><b>{missingCount}</b>缺口</span>
-        <button className={`asset-action-btn ${showOnlyGaps ? 'active' : ''}`} type="button" onClick={() => setShowOnlyGaps((value) => !value)}>
-          {showOnlyGaps ? '显示全部' : '只看缺口'}
-        </button>
-        {props.saveReport && (
-          <button className="asset-action-btn" type="button" onClick={props.saveReport}>
-            导出检查
-          </button>
-        )}
-        {props.exportPack && (
-          <button className="asset-action-btn" type="button" disabled={linkedCount === 0} onClick={props.exportPack}>
-            导出产出包
-          </button>
-        )}
-        {props.approveReady && (
-          <button className="asset-action-btn" type="button" disabled={reviewCount === 0} onClick={props.approveReady}>
-            复核通过
-          </button>
-        )}
-      </div>
-      <div className="baby-flow-steps">
-        {visibleFlowTasks.map((item, index) => (
-          <div className={`baby-flow-step ${item.task?.status || 'missing'}`} key={item.keyword}>
-            <span>{String(index + 1).padStart(2, '0')}</span>
-            <div>
-              <strong>{item.keyword}</strong>
-              <p>{item.task ? item.task.note || '已加入生产任务。' : '还没有创建任务，点击一键生产流即可生成。'}</p>
-              <div className="baby-flow-gap-row">
-                <em className={`baby-flow-gap ${item.gapReason === '已完成' ? 'ok' : item.gapReason === '待复核' ? 'review' : 'warn'}`}>{item.gapReason}</em>
-                {item.linkedAsset && <small>{item.linkedAsset.filename}</small>}
-              </div>
-            </div>
-            {item.task ? (
-              <div className="baby-flow-actions">
-                <select value={item.task.status} onChange={(event) => props.updateTask(item.task!.id, { status: event.target.value as ProductionTaskStatus })}>
-                  {productionStatusOptions.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
-                </select>
-                <select
-                  value={item.task.linkedAssetId || ''}
-                  onChange={(event) => props.updateTask(item.task!.id, { linkedAssetId: event.target.value || undefined })}
-                  title="手动绑定已有产出"
-                >
-                  <option value="">绑定产出</option>
-                  {item.bindableAssets.length === 0 && <option value="" disabled>暂无合适产出</option>}
-                  {item.bindableAssets.map((asset) => (
-                    <option key={asset.id} value={asset.id}>{asset.filename}</option>
-                  ))}
-                </select>
-                <button className="asset-action-btn" type="button" onClick={() => {
-                  props.onEnterStep?.(item.keyword, item.task);
-                  props.onSelectModule?.(babyFlowStepTargets[item.keyword]);
-                }}>
-                  进入
-                </button>
-                <button
-                  className="asset-action-btn"
-                  type="button"
-                  disabled={!item.task.linkedAssetId}
-                  onClick={() => {
-                    const asset = props.gallery.find((candidate) => candidate.id === item.task?.linkedAssetId);
-                    if (asset) setPreviewAsset(asset);
-                  }}
-                >
-                  预览
-                </button>
-                <button className="asset-action-btn" type="button" disabled={item.task.status === 'done'} onClick={() => props.updateTask(item.task!.id, { status: nextProductionStatus(item.task!.status) })}>
-                  推进
-                </button>
-              </div>
-            ) : (
-              <button className="asset-action-btn" type="button" onClick={props.createFlow}>创建</button>
-            )}
-          </div>
-        ))}
-      </div>
-      {showOnlyGaps && visibleFlowTasks.length === 0 && (
-        <p className="section-note">当前没有缺口，所有环节都可以进入最终交付检查。</p>
-      )}
-      {existingCount === 0 && (
-        <p className="section-note">这组队列会把主图、场景图、细节图、详情页、上架文案和质检串起来，适合每天按步骤继续处理。</p>
-      )}
-      {previewAsset && (
-        <AssetPreviewModal item={previewAsset} items={previewAssets} onSelect={setPreviewAsset} onClose={() => setPreviewAsset(null)} />
-      )}
-    </section>
-  );
-}
-
-function WorkflowHintBanner(props: { moduleId: ModuleId }) {
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
-  const clearActiveWorkflowHint = useAppStore((state) => state.clearActiveWorkflowHint);
-  if (activeWorkflowHint?.targetModule !== props.moduleId) return null;
-  return (
-    <div className="workflow-hint-card">
-      <div>
-        <span>{activeWorkflowHint.source}</span>
-        <strong>{activeWorkflowHint.title}</strong>
-        <p>{activeWorkflowHint.detail}</p>
-      </div>
-      <button className="asset-action-btn" type="button" onClick={clearActiveWorkflowHint}>关闭</button>
-    </div>
-  );
-}
-
 function buildAssetDeliveryManifest(items: GalleryItem[], scope: string): string {
   const lines = [
-    `萌衣数创本地资产交付清单`,
+    `CloudAtlas 本地资产交付清单`,
     `范围：${scope}`,
     `导出时间：${new Date().toLocaleString()}`,
     `资产数量：${items.length}`,
@@ -1363,7 +834,7 @@ const channelPlanStatusOptions: Array<Option<ChannelPlanStatus>> = [
 function buildProductionTaskManifest(tasks: ProductionTask[], gallery: GalleryItem[]): string {
   const galleryMap = new Map(gallery.map((item) => [item.id, item]));
   const lines = [
-    '萌衣数创本地生产任务交付清单',
+    'CloudAtlas 本地生产任务交付清单',
     `导出时间：${new Date().toLocaleString()}`,
     `任务数量：${tasks.length}`,
     ''
@@ -1408,7 +879,7 @@ function buildProductionProgressReport(tasks: ProductionTask[], gallery: Gallery
     return diffDays >= 0 && diffDays <= 7;
   });
   const lines = [
-    '萌衣数创本地生产进度报告',
+    'CloudAtlas 本地生产进度报告',
     `生成时间：${new Date().toLocaleString()}`,
     `任务总数：${tasks.length}`,
     `完成数量：${doneCount}`,
@@ -1511,7 +982,7 @@ function buildBusinessDeliveryAuditReport(
     plansWithBrokenSku.length +
     plansWithBrokenAsset.length;
   const lines = [
-    '萌衣数创本地业务交付总检报告',
+    'CloudAtlas 本地业务交付总检报告',
     `生成时间：${new Date().toLocaleString()}`,
     '报告范围：本地资产库、商品/SKU档案、生产任务看板、发布/渠道计划',
     '说明：本报告用于检查本地素材、SKU、任务和发布计划，帮助完成宝宝服饰电商交付。',
@@ -1655,11 +1126,11 @@ function buildLaunchWaveReport(
   const doneTaskIds = new Set(totalTasks.filter((task) => task.status === 'done').map((task) => task.id));
   const publishedPlanIds = new Set(totalPlans.filter((plan) => plan.status === 'published').map((plan) => plan.id));
   const lines = [
-    '萌衣数创本地上新批次作战表',
+    'CloudAtlas 本地上新批次作战表',
     `批次名称：${cleanWaveName}`,
     `计划上新日：${launchDate || '未设置'}`,
     `导出时间：${new Date().toLocaleString()}`,
-    '说明：本作战表基于本地SKU档案、资产库、生产任务和渠道计划生成，不包含平台账号或交易数据。',
+    '说明：本作战表基于本地SKU档案、资产库、生产任务和渠道计划生成，不包含账号、会员、余额、订单或云端后台信息。',
     '',
     '## 批次总览',
     `SKU数量：${profiles.length}`,
@@ -1724,7 +1195,7 @@ function buildChannelPlanManifest(plans: ChannelPlan[], skuProfiles: LocalSkuPro
   const skuMap = new Map(skuProfiles.map((profile) => [profile.id, profile]));
   const galleryMap = new Map(gallery.map((item) => [item.id, item]));
   const lines = [
-    '萌衣数创本地发布/渠道计划清单',
+    'CloudAtlas 本地发布/渠道计划清单',
     `导出时间：${new Date().toLocaleString()}`,
     `计划数量：${plans.length}`,
     ''
@@ -1872,7 +1343,7 @@ function buildSkuChannelPlanPack(profile: LocalSkuProfile): Array<Omit<ChannelPl
 function buildSkuProfileManifest(profiles: LocalSkuProfile[], gallery: GalleryItem[]): string {
   const galleryMap = new Map(gallery.map((item) => [item.id, item]));
   const lines = [
-    '萌衣数创本地商品/SKU档案清单',
+    'CloudAtlas 本地商品/SKU档案清单',
     `导出时间：${new Date().toLocaleString()}`,
     `商品数量：${profiles.length}`,
     ''
@@ -2001,12 +1472,12 @@ function buildSkuProductionTaskPack(profile: LocalSkuProfile): Array<Omit<Produc
 
 function buildSkuDeliveryPackage(profiles: LocalSkuProfile[], gallery: GalleryItem[]): string {
   const lines = [
-    '萌衣数创本地SKU批量交付包',
+    'CloudAtlas 本地SKU批量交付包',
     `导出时间：${new Date().toLocaleString()}`,
     `SKU数量：${profiles.length}`,
     '',
     '## 批量生产说明',
-    '本文件用于离线交接商品资料、视觉生产底稿和标准任务计划；不包含平台账号或交易数据。',
+    '本文件用于离线交接商品资料、视觉生产底稿和标准任务计划；不包含账号、会员、余额、订单或云端后台信息。',
     ''
   ];
   profiles.forEach((profile, index) => {
@@ -2160,7 +1631,7 @@ async function stitchDetailLongImage(slides: string[]): Promise<string> {
 
 function normalizeDetailDisplayType(value: unknown): DetailPresetScreen['displayType'] {
   const normalized = String(value || '').trim();
-  if (['model', 'product', 'text', 'graphic'].includes(normalized)) {
+  if (['model', 'product', 'text', 'graphic', 'hero', 'detail', 'size', 'styling', 'brand'].includes(normalized)) {
     return normalized as DetailPresetScreen['displayType'];
   }
   return 'graphic';
@@ -2310,7 +1781,6 @@ const assetUseTargets: Array<{ value: string; label: string; moduleId: ModuleId 
 
 function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   const gallery = useAppStore((state) => state.gallery);
-  const settings = useAppStore((state) => state.settings);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const sendAssetToModule = useAppStore((state) => state.sendAssetToModule);
   const removeGalleryItem = useAppStore((state) => state.removeGalleryItem);
@@ -2326,21 +1796,46 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   const [assetUseTarget, setAssetUseTarget] = React.useState(assetUseTargets[6].value);
   const [psdBusyId, setPsdBusyId] = React.useState('');
   const [psdStatus, setPsdStatus] = React.useState('');
-  const resultListRef = React.useRef<HTMLDivElement | null>(null);
+  const [contextMenu, setContextMenu] = React.useState<{ item: GalleryItem; x: number; y: number } | null>(null);
+  const [displayCount, setDisplayCount] = React.useState(60);
+  const [showMoreOpen, setShowMoreOpen] = React.useState(false);
+  
+  // 预览弹窗状态
+  const [previewIndex, setPreviewIndex] = React.useState(0);
+  const [zoomLevel, setZoomLevel] = React.useState(100);
+  const [imagePosition, setImagePosition] = React.useState({ x: 0, y: 0 });
+  const [fitMode, setFitMode] = React.useState(true);
+  const [isDragging, setIsDragging] = React.useState(false);
+  const [dragStart, setDragStart] = React.useState({ x: 0, y: 0 });
+  const [showExportMenu, setShowExportMenu] = React.useState(false);
+  const imageRef = React.useRef<HTMLImageElement>(null);
+
   const imageCount = gallery.filter((item) => item.type === 'image').length;
   const videoCount = gallery.filter((item) => item.type === 'video').length;
   const textCount = gallery.filter((item) => item.type === 'text').length;
   const favoriteCount = gallery.filter((item) => item.favorite).length;
   const modules = React.useMemo(() => Array.from(new Set(gallery.map((item) => item.moduleName))).filter(Boolean), [gallery]);
-  const filteredGallery = gallery.filter((item) => {
+  
+  const filteredGallery = React.useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    const matchesType = assetType === 'all' || item.type === assetType;
-    const matchesModule = moduleFilter === 'all' || item.moduleName === moduleFilter;
-    const matchesFavorite = !favoriteOnly || item.favorite;
-    const searchable = [item.moduleName, item.filename, item.prompt, item.text, item.note, item.tags?.join(' ')].filter(Boolean).join('\n').toLowerCase();
-    const matchesQuery = !normalizedQuery || searchable.includes(normalizedQuery);
-    return matchesType && matchesModule && matchesFavorite && matchesQuery;
-  });
+    return gallery.filter((item) => {
+      const matchesType = assetType === 'all' || item.type === assetType;
+      const matchesModule = moduleFilter === 'all' || item.moduleName === moduleFilter;
+      const matchesFavorite = !favoriteOnly || item.favorite;
+      const searchable = [item.moduleName, item.filename, item.prompt, item.text, item.note, item.tags?.join(' ')].filter(Boolean).join('\n').toLowerCase();
+      const matchesQuery = !normalizedQuery || searchable.includes(normalizedQuery);
+      return matchesType && matchesModule && matchesFavorite && matchesQuery;
+    });
+  }, [gallery, assetType, moduleFilter, favoriteOnly, query]);
+
+  const displayedGallery = React.useMemo(() => {
+    return filteredGallery.slice(0, displayCount);
+  }, [filteredGallery, displayCount]);
+
+  React.useEffect(() => {
+    setDisplayCount(60);
+  }, [query, assetType, moduleFilter, favoriteOnly]);
+
   React.useEffect(() => {
     const missing = gallery.filter((item) => item.type === 'image' && item.dataUrl && (!item.width || !item.height)).slice(0, 8);
     for (const item of missing) {
@@ -2349,6 +1844,23 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
         .catch(() => undefined);
     }
   }, [gallery, updateGalleryItemMeta]);
+
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (contextMenu && !(event.target as HTMLElement).closest('.asset-context-menu')) {
+        setContextMenu(null);
+      }
+      if (showMoreOpen && !(event.target as HTMLElement).closest('.asset-show-more')) {
+        setShowMoreOpen(false);
+      }
+      if (showExportMenu && !(event.target as HTMLElement).closest('.asset-export-menu-container')) {
+        setShowExportMenu(false);
+      }
+    };
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, [contextMenu, showMoreOpen, showExportMenu]);
+
   const importLocalImages = async () => {
     const picked = await pickImages();
     for (const image of picked) {
@@ -2366,6 +1878,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       setQuery('');
     }
   };
+
   const exportDeliveryManifest = () => {
     const scope = [
       favoriteOnly ? '精选资产' : '当前筛选资产',
@@ -2376,16 +1889,19 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     const manifest = buildAssetDeliveryManifest(filteredGallery, scope || '当前筛选资产');
     saveTextContent(manifest, `asset_delivery_manifest_${Date.now()}.txt`);
   };
+
   const exportAssetPack = async () => {
     const scope = favoriteOnly ? '精选素材包' : '当前筛选素材包';
     const manifest = buildAssetDeliveryManifest(filteredGallery, scope);
     await window.cloudatlas.exportAssetPack({
       items: filteredGallery,
       manifest,
-      folderName: `mengyi_asset_pack_${favoriteOnly ? 'favorite' : 'filtered'}_${Date.now()}`
+      folderName: `cloudatlas_asset_pack_${favoriteOnly ? 'favorite' : 'filtered'}_${Date.now()}`
     });
   };
+
   const saveAsset = (item: GalleryItem) => {
+    setContextMenu(null);
     if (item.text) {
       saveTextContent(item.text, item.filename);
       return;
@@ -2394,7 +1910,89 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       downloadGalleryItem(item.dataUrl, item.filename);
     }
   };
+
+  const exportImageAsFormat = (item: GalleryItem, format: 'png' | 'jpg' | 'webp') => {
+    setContextMenu(null);
+    if (!item.dataUrl || item.type !== 'image') return;
+
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          alert('导出失败，请重试');
+          return;
+        }
+
+        if (format === 'jpg') {
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        ctx.drawImage(image, 0, 0);
+
+        let mimeType: string;
+        let quality: number | undefined;
+        let ext: string;
+
+        switch (format) {
+          case 'png':
+            mimeType = 'image/png';
+            quality = undefined;
+            ext = 'png';
+            break;
+          case 'jpg':
+            mimeType = 'image/jpeg';
+            quality = 0.92;
+            ext = 'jpg';
+            break;
+          case 'webp':
+            mimeType = 'image/webp';
+            quality = 0.92;
+            ext = 'webp';
+            break;
+          default:
+            return;
+        }
+
+        let dataUrl: string;
+        try {
+          dataUrl = quality !== undefined ? canvas.toDataURL(mimeType, quality) : canvas.toDataURL(mimeType);
+        } catch (e) {
+          if (format === 'webp') {
+            alert('当前环境不支持 WebP 导出');
+          } else {
+            alert('导出失败，请重试');
+          }
+          return;
+        }
+
+        if (format === 'webp' && !dataUrl.startsWith('data:image/webp')) {
+          alert('当前环境不支持 WebP 导出');
+          return;
+        }
+        
+        const baseName = item.filename.replace(/\.[^/.]+$/, '');
+        const newFilename = `${baseName}.${ext}`;
+        
+        downloadGalleryItem(dataUrl, newFilename);
+      } catch (error) {
+        alert('导出失败，请重试');
+      }
+    };
+
+    image.onerror = () => {
+      alert('导出失败，请重试');
+    };
+
+    image.src = item.dataUrl;
+  };
+
   const exportPsdAsset = async (item: GalleryItem) => {
+    setContextMenu(null);
     if (!item.dataUrl || item.type !== 'image') return;
     try {
       setPsdBusyId(item.id);
@@ -2423,23 +2021,133 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       setPsdBusyId('');
     }
   };
+
   const useAssetInModule = (item: GalleryItem) => {
+    setContextMenu(null);
     const target = assetUseTargets.find((option) => option.value === assetUseTarget) || assetUseTargets[0];
     sendAssetToModule(target.value, item);
     props.onSelectModule(target.moduleId);
   };
-  const handleAssetWheel = (event: React.WheelEvent<HTMLElement>) => {
-    const list = resultListRef.current;
-    if (!list) return;
+
+  const handleContextMenu = (event: React.MouseEvent, item: GalleryItem) => {
     event.preventDefault();
-    event.stopPropagation();
-    if (list.scrollHeight > list.clientHeight) {
-      list.scrollBy({ top: event.deltaY, behavior: 'auto' });
+    setContextMenu({ item, x: event.clientX, y: event.clientY });
+  };
+
+  const handleLoadMore = () => {
+    setDisplayCount((prev) => prev + 60);
+  };
+
+  const handlePreview = (item: GalleryItem) => {
+    setContextMenu(null);
+    const index = filteredGallery.findIndex((i) => i.id === item.id);
+    setPreviewIndex(index >= 0 ? index : 0);
+    setPreviewItem(item);
+    setZoomLevel(100);
+    setImagePosition({ x: 0, y: 0 });
+    setFitMode(true);
+  };
+
+  const handlePrevPreview = React.useCallback(() => {
+    if (previewIndex > 0) {
+      const newIndex = previewIndex - 1;
+      setPreviewIndex(newIndex);
+      setPreviewItem(filteredGallery[newIndex]);
+      setZoomLevel(100);
+      setImagePosition({ x: 0, y: 0 });
+      setFitMode(true);
+    }
+  }, [previewIndex, filteredGallery]);
+
+  const handleNextPreview = React.useCallback(() => {
+    if (previewIndex < filteredGallery.length - 1) {
+      const newIndex = previewIndex + 1;
+      setPreviewIndex(newIndex);
+      setPreviewItem(filteredGallery[newIndex]);
+      setZoomLevel(100);
+      setImagePosition({ x: 0, y: 0 });
+      setFitMode(true);
+    }
+  }, [previewIndex, filteredGallery]);
+
+  const handleZoomIn = () => {
+    setFitMode(false);
+    setZoomLevel((prev) => Math.min(400, prev + 25));
+  };
+
+  const handleZoomOut = () => {
+    setFitMode(false);
+    setZoomLevel((prev) => Math.max(25, prev - 25));
+  };
+
+  const handleZoomFit = () => {
+    setFitMode(true);
+    setZoomLevel(100);
+    setImagePosition({ x: 0, y: 0 });
+  };
+
+  const handleZoom100 = () => {
+    setFitMode(false);
+    setZoomLevel(100);
+    setImagePosition({ x: 0, y: 0 });
+  };
+
+  const handleWheel = (event: React.WheelEvent) => {
+    if (previewItem?.type === 'image' && previewItem.dataUrl) {
+      event.preventDefault();
+      setFitMode(false);
+      const delta = event.deltaY > 0 ? -25 : 25;
+      setZoomLevel((prev) => Math.max(25, Math.min(400, prev + delta)));
     }
   };
-  const selectedAssetTarget = assetUseTargets.find((target) => target.value === assetUseTarget) || assetUseTargets[0];
+
+  const handleMouseDown = (event: React.MouseEvent) => {
+    if (!fitMode && previewItem?.type === 'image') {
+      setIsDragging(true);
+      setDragStart({ x: event.clientX - imagePosition.x, y: event.clientY - imagePosition.y });
+    }
+  };
+
+  const handleMouseMove = (event: React.MouseEvent) => {
+    if (isDragging) {
+      setImagePosition({
+        x: event.clientX - dragStart.x,
+        y: event.clientY - dragStart.y
+      });
+    }
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!previewItem) return;
+      if (event.key === 'ArrowLeft') {
+        handlePrevPreview();
+      } else if (event.key === 'ArrowRight') {
+        handleNextPreview();
+      } else if (event.key === 'Escape') {
+        setPreviewItem(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewItem, previewIndex]);
+
+  const handleToggleFavorite = (item: GalleryItem) => {
+    setContextMenu(null);
+    toggleGalleryFavorite(item.id);
+  };
+
+  const handleDelete = (item: GalleryItem) => {
+    setContextMenu(null);
+    removeGalleryItem(item.id);
+  };
+
   return (
-    <aside className="right-panel" onWheel={handleAssetWheel}>
+    <aside className="right-panel">
       <div className="asset-head">
         <div>
           <span className="eyebrow">生成结果</span>
@@ -2447,63 +2155,67 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
           <p>图片、视频、文案会按九宫格沉淀到这里，可滚动预览、放大、下载和引用。</p>
         </div>
         <div className="asset-head-actions">
-          <button className="btn" type="button" onClick={importLocalImages}>
-            <ImagePlus size={16} /> 导入图片
+          <button className="btn" type="button" onClick={importLocalImages} title="导入图片">
+            <ImagePlus size={16} />
           </button>
-          <button className="btn ghost" type="button" onClick={clearGallery}>清空</button>
+          <button className="btn ghost" type="button" onClick={clearGallery} title="清空资产库">
+            <Trash2 size={16} />
+          </button>
         </div>
-      </div>
-      <div className="asset-stats">
-        <span><b>{gallery.length}</b> 全部</span>
-        <span><b>{imageCount}</b> 图片</span>
-        <span><b>{videoCount}</b> 视频</span>
-        <span><b>{favoriteCount}</b> 精选</span>
-      </div>
-      <div className="asset-quick-bar">
-        <span className="mode-pill"><Route size={14} /> 当前引用到 {selectedAssetTarget.label}</span>
-        <span className="mode-pill"><Layers size={14} /> {assetViewMode === 'grid' ? '九宫格查看' : '列表查看'}</span>
       </div>
       <div className="asset-tools">
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索素材、模块、提示词" />
-        <div className="asset-filter-row">
-          {([
-            ['all', `全部 ${gallery.length}`],
-            ['image', `图片 ${imageCount}`],
-            ['video', `视频 ${videoCount}`],
-            ['text', `文本 ${textCount}`]
-          ] as const).map(([value, label]) => (
-            <button className={`asset-filter ${assetType === value ? 'active' : ''}`} type="button" key={value} onClick={() => setAssetType(value)}>
-              {label}
+        <div className="asset-tools-row">
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="搜索素材..." />
+          <div className="asset-filter-row">
+            {([
+              ['all', '全部'],
+              ['image', '图片'],
+              ['video', '视频'],
+              ['text', '文本']
+            ] as const).map(([value, label]) => (
+              <button className={`asset-filter ${assetType === value ? 'active' : ''}`} type="button" key={value} onClick={() => setAssetType(value)} title={label}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="asset-tools-row">
+          <button className={`asset-filter ${assetViewMode === 'grid' ? 'active' : ''}`} type="button" onClick={() => setAssetViewMode('grid')} title="大图网格">
+            <LayoutGrid size={14} />
+          </button>
+          <button className={`asset-filter ${assetViewMode === 'list' ? 'active' : ''}`} type="button" onClick={() => setAssetViewMode('list')} title="紧凑列表">
+            <List size={14} />
+          </button>
+          <button className={`asset-favorite-filter ${favoriteOnly ? 'active' : ''}`} type="button" onClick={() => setFavoriteOnly((value) => !value)} title={favoriteOnly ? '查看全部' : '只看精选'}>
+            <Star size={14} />
+          </button>
+          <div className="asset-show-more">
+            <button className="asset-favorite-filter" type="button" onClick={() => setShowMoreOpen(!showMoreOpen)} title="更多操作">
+              <MoreHorizontal size={14} />
             </button>
-          ))}
+            {showMoreOpen && (
+              <div className="asset-show-more-menu">
+                <button className="asset-show-more-item" type="button" onClick={exportDeliveryManifest} disabled={filteredGallery.length === 0}>
+                  <ClipboardList size={14} /> 导出交付清单
+                </button>
+                <button className="asset-show-more-item" type="button" onClick={() => void exportAssetPack()} disabled={filteredGallery.length === 0}>
+                  <PackageCheck size={14} /> 导出素材包
+                </button>
+                <select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
+                  <option value="all">全部模块</option>
+                  {modules.map((moduleName) => <option key={moduleName} value={moduleName}>{moduleName}</option>)}
+                </select>
+                <select value={assetUseTarget} onChange={(event) => setAssetUseTarget(event.target.value)}>
+                  {assetUseTargets.map((target) => <option key={target.value} value={target.value}>引用到：{target.label}</option>)}
+                </select>
+              </div>
+            )}
+          </div>
+          <span className="asset-tools-stats">{displayedGallery.length} / {filteredGallery.length}</span>
         </div>
-        <div className="asset-filter-row compact">
-          <button className={`asset-filter ${assetViewMode === 'grid' ? 'active' : ''}`} type="button" onClick={() => setAssetViewMode('grid')}>
-            大图网格
-          </button>
-          <button className={`asset-filter ${assetViewMode === 'list' ? 'active' : ''}`} type="button" onClick={() => setAssetViewMode('list')}>
-            紧凑列表
-          </button>
-        </div>
-        <select value={moduleFilter} onChange={(event) => setModuleFilter(event.target.value)}>
-          <option value="all">全部模块</option>
-          {modules.map((moduleName) => <option key={moduleName} value={moduleName}>{moduleName}</option>)}
-        </select>
-        <select value={assetUseTarget} onChange={(event) => setAssetUseTarget(event.target.value)}>
-          {assetUseTargets.map((target) => <option key={target.value} value={target.value}>引用到：{target.label}</option>)}
-        </select>
-        <button className={`asset-favorite-filter ${favoriteOnly ? 'active' : ''}`} type="button" onClick={() => setFavoriteOnly((value) => !value)}>
-          <Star size={15} /> {favoriteOnly ? '正在查看精选' : `只看精选 ${favoriteCount}`}
-        </button>
-        <button className="asset-favorite-filter" type="button" disabled={filteredGallery.length === 0} onClick={exportDeliveryManifest}>
-          <ClipboardList size={15} /> 导出交付清单
-        </button>
-        <button className="asset-favorite-filter" type="button" disabled={filteredGallery.length === 0} onClick={() => void exportAssetPack()}>
-          <PackageCheck size={15} /> 导出素材包
-        </button>
       </div>
       {psdStatus && <div className="status-box compact">{psdStatus}</div>}
-      <div className={`result-list ${assetViewMode === 'grid' ? 'asset-grid-mode' : 'asset-list-mode'}`} ref={resultListRef}>
+      <div className={`result-list ${assetViewMode === 'grid' ? 'asset-grid-mode' : 'asset-list-mode'}`}>
         {gallery.length === 0 && (
           <div className="empty empty-assets">
             <b>还没有生成结果</b>
@@ -2517,105 +2229,189 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
             <span>调整搜索词、类型或模块筛选后继续查看。</span>
           </div>
         )}
-        {filteredGallery.map((item) => (
-          <div className="result-card" key={item.id}>
-            {(() => {
-              const checks = buildBabyAssetQualityChecks(item, settings);
-              const passed = checks.filter((check) => check.level === 'ok').length;
-              const risk = checks.some((check) => check.level === 'bad');
-              return (
-                <div className={`asset-quality-badge ${risk ? 'warn' : 'ok'}`}>
-                  <CheckCircle2 size={13} />
-                  <span>质检 {passed}/{checks.length}</span>
-                </div>
-              );
-            })()}
+        {displayedGallery.map((item) => (
+          <div
+            className="result-card"
+            key={item.id}
+            onClick={() => handlePreview(item)}
+            onContextMenu={(event) => handleContextMenu(event, item)}
+          >
             {item.type === 'image' && item.dataUrl && (
-              <button className="asset-preview-trigger" type="button" onClick={() => setPreviewItem(item)} title="点击放大预览">
-                <img src={item.dataUrl} alt={item.filename} />
+              <button className="asset-preview-trigger" type="button" onClick={(event) => { event.stopPropagation(); handlePreview(item); }} title="点击放大预览">
+                <img src={item.dataUrl} alt={item.filename} loading="lazy" />
               </button>
             )}
             {item.type === 'video' && item.dataUrl && (
-              <button className="asset-preview-trigger" type="button" onClick={() => setPreviewItem(item)} title="点击放大预览">
+              <button className="asset-preview-trigger" type="button" onClick={(event) => { event.stopPropagation(); handlePreview(item); }} title="点击放大预览">
                 <video src={item.dataUrl} muted />
               </button>
             )}
             {item.text && (
-              <button className="asset-preview-trigger asset-text-preview" type="button" onClick={() => setPreviewItem(item)} title="点击放大预览">
-                <pre>{item.text}</pre>
-              </button>
-            )}
-            {item.type === 'image' && item.dataUrl && (
-              <div className={`asset-dimension-row ${assetResolutionLevel(item)}`}>
-                <span>{resolutionStatus(item)}</span>
-                {item.targetResolution && <b>{item.targetResolution}</b>}
-                <em>{assetResolutionAdvice(item)}</em>
+              <div className="asset-preview-trigger" onClick={(event) => { event.stopPropagation(); handlePreview(item); }}>
+                <pre>{item.text.slice(0, 100)}{item.text.length > 100 ? '...' : ''}</pre>
               </div>
             )}
-            {(item.tags?.length || item.note) && (
-              <div className="asset-card-note">
-                {item.tags?.length ? <div className="asset-tag-row">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
-                {item.note && <p>{item.note.length > 240 ? `${item.note.slice(0, 240)}...` : item.note}</p>}
-              </div>
-            )}
-            <div className="asset-meta-editor">
-              <input
-                value={item.tags?.join(', ') || ''}
-                onChange={(event) => updateGalleryItemMeta(item.id, {
-                  tags: event.target.value.split(',').map((tag) => tag.trim()).filter(Boolean),
-                  note: item.note
-                })}
-                placeholder="标签，用逗号分隔"
-              />
-              <input
-                value={item.note || ''}
-                onChange={(event) => updateGalleryItemMeta(item.id, { tags: item.tags || [], note: event.target.value })}
-                placeholder="备注/SKU/用途"
-              />
-            </div>
-            <div className="result-meta">
-              <span>{item.moduleName}</span>
-              <div className="result-actions">
-                <button
-                  className="asset-action-btn"
-                  type="button"
-                  title="保存到本地"
-                  onClick={() => saveAsset(item)}
-                >
-                  <Download size={14} /> 保存
-                </button>
-                {(((item.type === 'image' || item.type === 'video') && item.dataUrl) || item.type === 'text') && (
-                  <button className="asset-action-btn" type="button" title="放大预览" onClick={() => setPreviewItem(item)}>
-                    <ImagePlus size={14} /> 预览
-                  </button>
-                )}
-                {item.type === 'image' && item.dataUrl && (
-                  <>
-                    <button className="asset-action-btn" type="button" title="生成 Photoshop PSD 图层文件" disabled={psdBusyId === item.id} onClick={() => exportPsdAsset(item)}>
-                      <Layers size={14} /> {psdBusyId === item.id ? '生成中' : 'PSD'}
-                    </button>
-                    <button className="asset-action-btn" type="button" title="引用到当前选择的功能页" onClick={() => useAssetInModule(item)}>
-                      <Route size={14} /> 引用
-                    </button>
-                  </>
-                )}
-                <button
-                  className={`icon-btn favorite ${item.favorite ? 'active' : ''}`}
-                  type="button"
-                  title={item.favorite ? '取消精选' : '标为精选'}
-                  onClick={() => toggleGalleryFavorite(item.id)}
-                >
-                  <Star size={15} />
-                </button>
-                <button className="icon-btn danger" type="button" title="删除素材" onClick={() => removeGalleryItem(item.id)}>
-                  <Eraser size={15} />
-                </button>
-              </div>
+            <div className="asset-card-footer">
+              <span className="asset-card-module">{item.moduleName}</span>
+              <span className="asset-card-filename">{item.filename}</span>
             </div>
           </div>
         ))}
+        {filteredGallery.length > displayCount && (
+          <div className="asset-load-more">
+            <button className="btn" type="button" onClick={handleLoadMore}>
+              加载更多 ({filteredGallery.length - displayCount})
+            </button>
+          </div>
+        )}
       </div>
-      {previewItem && <AssetPreviewModal item={previewItem} items={filteredGallery} onSelect={setPreviewItem} onClose={() => setPreviewItem(null)} />}
+      {contextMenu && (
+        <div className="asset-context-menu" style={{ left: contextMenu.x, top: contextMenu.y }}>
+          <div className="asset-context-menu-info">文件名：{contextMenu.item.filename}</div>
+          <div className="asset-context-menu-info">来源模块：{contextMenu.item.moduleName}</div>
+          {contextMenu.item.width && contextMenu.item.height && (
+            <div className="asset-context-menu-info">尺寸：{contextMenu.item.width} × {contextMenu.item.height}</div>
+          )}
+          {contextMenu.item.tags?.length && (
+            <div className="asset-context-menu-info">标签：{contextMenu.item.tags.join(', ')}</div>
+          )}
+          {contextMenu.item.note && (
+            <div className="asset-context-menu-info">备注：{contextMenu.item.note}</div>
+          )}
+          <div className="asset-context-menu-divider" />
+          <button className="asset-context-menu-item" type="button" onClick={() => saveAsset(contextMenu.item)}>
+            <Download size={14} className="icon" /> 保存
+          </button>
+          <button className="asset-context-menu-item" type="button" onClick={() => handlePreview(contextMenu.item)}>
+            <ImagePlus size={14} className="icon" /> 预览
+          </button>
+          {(contextMenu.item.type === 'image' || contextMenu.item.type === 'video') && contextMenu.item.dataUrl && (
+            <button className="asset-context-menu-item" type="button" onClick={() => useAssetInModule(contextMenu.item)}>
+              <Route size={14} className="icon" /> 引用到当前模块
+            </button>
+          )}
+          {contextMenu.item.type === 'image' && contextMenu.item.dataUrl && (
+            <button className="asset-context-menu-item" type="button" onClick={() => exportPsdAsset(contextMenu.item)} disabled={psdBusyId === contextMenu.item.id}>
+              <Layers size={14} className="icon" /> {psdBusyId === contextMenu.item.id ? '生成中' : 'PSD'}
+            </button>
+          )}
+          {contextMenu.item.type === 'image' && contextMenu.item.dataUrl && (
+            <>
+              <div className="asset-context-menu-divider" />
+              <button className="asset-context-menu-item" type="button" onClick={() => exportImageAsFormat(contextMenu.item, 'png')}>
+                <FileImage size={14} className="icon" /> 导出 PNG
+              </button>
+              <button className="asset-context-menu-item" type="button" onClick={() => exportImageAsFormat(contextMenu.item, 'jpg')}>
+                <FileImage size={14} className="icon" /> 导出 JPG
+              </button>
+              <button className="asset-context-menu-item" type="button" onClick={() => exportImageAsFormat(contextMenu.item, 'webp')}>
+                <FileImage size={14} className="icon" /> 导出 WebP
+              </button>
+            </>
+          )}
+          <button className="asset-context-menu-item" type="button" onClick={() => handleToggleFavorite(contextMenu.item)}>
+            <Star size={14} className="icon" /> {contextMenu.item.favorite ? '取消收藏' : '收藏'}
+          </button>
+          <div className="asset-context-menu-divider" />
+          <button className="asset-context-menu-item danger" type="button" onClick={() => handleDelete(contextMenu.item)}>
+            <Eraser size={14} className="icon" /> 删除
+          </button>
+        </div>
+      )}
+      {previewItem && (
+        <div className="asset-preview-modal" role="dialog" aria-modal="true" onClick={() => setPreviewItem(null)}>
+          <div className="asset-preview-shell" onClick={(event) => event.stopPropagation()} onWheel={handleWheel} onMouseUp={handleMouseUp} onMouseMove={handleMouseMove}>
+            <div className="asset-preview-head">
+              <div className="asset-preview-info">
+                <button className="asset-preview-nav" type="button" onClick={handlePrevPreview} disabled={previewIndex === 0} title="上一张 (←)">
+                  <ChevronLeft size={20} />
+                </button>
+                <div className="asset-preview-details">
+                  <strong>{previewItem.filename}</strong>
+                  <span>{previewIndex + 1} / {filteredGallery.length}</span>
+                  <span>{previewItem.moduleName}</span>
+                </div>
+                <button className="asset-preview-nav" type="button" onClick={handleNextPreview} disabled={previewIndex === filteredGallery.length - 1} title="下一张 (→)">
+                  <ChevronRight size={20} />
+                </button>
+              </div>
+              <div className="result-actions">
+                {previewItem.type === 'image' && (
+                  <>
+                    <button className="asset-action-btn" type="button" onClick={handleZoomOut} title="缩小 (-)">
+                      <Minus size={14} />
+                    </button>
+                    <span className="asset-zoom-level">{zoomLevel}%</span>
+                    <button className="asset-action-btn" type="button" onClick={handleZoomIn} title="放大 (+)">
+                      <Plus size={14} />
+                    </button>
+                    <button className="asset-action-btn" type="button" onClick={handleZoomFit} title="适应窗口">
+                      <Maximize size={14} />
+                    </button>
+                    <button className="asset-action-btn" type="button" onClick={handleZoom100} title="100%">
+                      <Scan size={14} />
+                    </button>
+                    <button className="asset-action-btn" type="button" disabled title="当前资产没有绑定原图">
+                      <Eye size={14} />
+                    </button>
+                  </>
+                )}
+                {previewItem.type === 'image' && (
+                  <div className="asset-export-menu-container">
+                    <button className="asset-action-btn asset-export-menu-trigger" type="button" onClick={() => setShowExportMenu(!showExportMenu)} title="导出格式">
+                      <Save size={14} />
+                    </button>
+                    {showExportMenu && (
+                      <div className="asset-export-menu">
+                        <button className="asset-export-menu-item" type="button" onClick={() => { exportImageAsFormat(previewItem, 'png'); setShowExportMenu(false); }}>
+                          <FileImage size={14} className="icon" /> PNG
+                        </button>
+                        <button className="asset-export-menu-item" type="button" onClick={() => { exportImageAsFormat(previewItem, 'jpg'); setShowExportMenu(false); }}>
+                          <FileImage size={14} className="icon" /> JPG
+                        </button>
+                        <button className="asset-export-menu-item" type="button" onClick={() => { exportImageAsFormat(previewItem, 'webp'); setShowExportMenu(false); }}>
+                          <FileImage size={14} className="icon" /> WebP
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {previewItem.type === 'image' && previewItem.dataUrl && (
+                  <button className="asset-action-btn" type="button" disabled={psdBusyId === previewItem.id} onClick={() => exportPsdAsset(previewItem)} title="PSD">
+                    <Layers size={14} />
+                  </button>
+                )}
+                <button className="btn ghost" type="button" onClick={() => setPreviewItem(null)} title="关闭 (ESC)">
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+            <div className="asset-preview-body">
+              {previewItem.type === 'image' && previewItem.dataUrl && (
+                <div
+                  className="asset-preview-image-container"
+                  onMouseDown={handleMouseDown}
+                  style={{ cursor: isDragging ? 'grabbing' : !fitMode ? 'grab' : 'default' }}
+                >
+                  <img
+                    ref={imageRef}
+                    src={previewItem.dataUrl}
+                    alt={previewItem.filename}
+                    style={{
+                      transform: `scale(${zoomLevel / 100}) translate(${imagePosition.x / (zoomLevel / 100)}px, ${imagePosition.y / (zoomLevel / 100)}px)`,
+                      transformOrigin: 'center center',
+                      maxWidth: fitMode ? '100%' : 'none',
+                      maxHeight: fitMode ? '100%' : 'none'
+                    }}
+                  />
+                </div>
+              )}
+              {previewItem.type === 'video' && previewItem.dataUrl && <video src={previewItem.dataUrl} controls autoPlay />}
+              {previewItem.text && <pre>{previewItem.text}</pre>}
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }
@@ -2627,151 +2423,13 @@ function useGenerateState() {
   return { busy, setBusy, error, setError, message, setMessage };
 }
 
-function OperationStatusPanel(props: {
-  busy: boolean;
-  error: string;
-  message: string;
-  idleText: string;
-  busyTitle?: string;
-  successTitle?: string;
-  progressSteps?: string[];
-}) {
-  const [copied, setCopied] = React.useState(false);
-  const title = props.busy ? (props.busyTitle || '正在处理') : props.error ? '出现问题' : props.message ? (props.successTitle || '处理完成') : '等待开始';
-  const badge = props.busy ? '处理中' : props.error ? '查看详情' : props.message ? '已完成' : '未开始';
-  const copyError = async () => {
-    if (!props.error) return;
-    try {
-      await navigator.clipboard.writeText(props.error);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 900);
-    } catch {
-      saveTextContent(props.error, `error_detail_${Date.now()}.txt`);
-    }
-  };
-  return (
-    <div className={`generation-status-card ${props.busy ? 'is-loading' : ''} ${props.error ? 'is-error' : ''} ${props.message && !props.busy && !props.error ? 'is-success' : ''}`}>
-      <div className="generation-status-head">
-        <span>{title}</span>
-        <b>{badge}</b>
-      </div>
-      {props.busy && (
-        <div className="skeleton-stack" aria-label="处理进度">
-          <i /><i /><i />
-        </div>
-      )}
-      {props.progressSteps?.length ? (
-        <div className={`generation-progress-steps ${props.busy ? 'is-running' : ''}`}>
-          {props.progressSteps.map((step, index) => (
-            <span key={`${step}-${index}`} className={props.busy && index === 2 ? 'active' : props.message && !props.error ? 'done' : ''}>
-              <b>{String(index + 1).padStart(2, '0')}</b>{step}
-            </span>
-          ))}
-        </div>
-      ) : null}
-      {props.error && (
-        <>
-          <pre className="generation-error-detail">{props.error}</pre>
-          <button className="asset-action-btn generation-error-copy" type="button" onClick={copyError}>
-            <ClipboardList size={14} /> {copied ? '已复制' : '复制错误详情'}
-          </button>
-        </>
-      )}
-      {!props.error && props.message && <p>{props.message}</p>}
-      {!props.busy && !props.error && !props.message && <p>{props.idleText}</p>}
-    </div>
-  );
-}
-
-function TextOutputPanel(props: {
-  title: string;
-  text: string;
-  emptyTitle: string;
-  emptyText: string;
-  filename: string;
-  prompt?: string;
-  promptLabel?: string;
-  assetModuleName?: string;
-  assetNote?: string;
-  assetTags?: string[];
-  embedded?: boolean;
-}) {
-  const [copied, setCopied] = React.useState(false);
-  const [savedToAsset, setSavedToAsset] = React.useState(false);
-  const addGalleryItem = useAppStore((state) => state.addGalleryItem);
-  const PanelTag = props.embedded ? 'div' : 'section';
-  React.useEffect(() => setSavedToAsset(false), [props.text]);
-  const copyText = async () => {
-    if (!props.text) return;
-    try {
-      await navigator.clipboard.writeText(props.text);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 900);
-    } catch {
-      saveTextContent(props.text, props.filename);
-    }
-  };
-  const saveTextToAsset = () => {
-    if (!props.text) return;
-    addGalleryItem({
-      type: 'text',
-      moduleName: props.assetModuleName || props.title,
-      filename: props.filename,
-      text: props.text,
-      prompt: props.prompt || props.title,
-      tags: ['文本输出', props.title, ...(props.assetTags || [])],
-      note: props.assetNote || '从结果面板手动存入资产库'
-    });
-    setSavedToAsset(true);
-  };
-  return (
-    <PanelTag className={`${props.embedded ? '' : 'module-card '}prompt-card output-panel`}>
-      <div className="panel-header">
-        <strong>{props.title}</strong>
-        <div className="result-actions compact-actions">
-          <button className="asset-action-btn" type="button" disabled={!props.text} onClick={copyText}>
-            <ClipboardList size={14} /> {copied ? '已复制' : '复制'}
-          </button>
-          <button className="asset-action-btn" type="button" disabled={!props.text} onClick={() => saveTextContent(props.text, props.filename)}>
-            <Save size={14} /> 保存
-          </button>
-          <button className={`asset-action-btn ${savedToAsset ? 'active' : ''}`} type="button" disabled={!props.text} onClick={saveTextToAsset}>
-            <PackageCheck size={14} /> {savedToAsset ? '已入库' : '入库'}
-          </button>
-        </div>
-      </div>
-      {props.text ? (
-        <>
-          <div className="output-meta">
-            <span><b>{props.text.length}</b> 字符</span>
-            <span>{props.filename}</span>
-          </div>
-          <textarea className="prompt-preview text-output" value={props.text} readOnly />
-        </>
-      ) : (
-        <div className="empty-output-state">
-          <b>{props.emptyTitle}</b>
-          <span>{props.emptyText}</span>
-          <div className="skeleton-stack" aria-hidden="true"><i /><i /><i /></div>
-        </div>
-      )}
-      {props.prompt && (
-        <details className="prompt-details">
-          <summary>{props.promptLabel || '查看当前指令'}</summary>
-          <PromptPreview prompt={props.prompt} />
-        </details>
-      )}
-    </PanelTag>
-  );
-}
-
 async function runImageGeneration(args: {
   settings: AppSettings;
   state: ReturnType<typeof useGenerateState>;
   images: UploadedImage[];
+  logo?: LogoAsset | null;
   prompt: string;
   ratio: Ratio;
-  moduleId: ModuleId;
   moduleName: string;
   filenamePrefix: string;
   addGalleryItem: (item: Omit<GalleryItem, 'id' | 'createdAt'>) => GalleryItem;
@@ -2792,12 +2450,14 @@ async function runImageGeneration(args: {
   args.state.setBusy(true);
   args.state.setError('');
   args.state.setMessage(args.message || '正在生成...');
-  const finalPrompt = withImageConstraints(args.prompt, args.settings);
+  const finalPrompt = withImageConstraints(args.prompt + buildReferenceImageContext(args.images) + buildLogoContext(args.logo || null), args.settings);
   const targetSize = ratioToSize(args.ratio, args.settings.imageResolution);
+  const referenceImages = [...args.images.map((img) => img.dataUrl)];
+  if (args.logo?.dataUrl) referenceImages.push(args.logo.dataUrl);
   const res = await window.cloudatlas.generateImage({
     ...endpointPayload(endpoint),
     prompt: finalPrompt,
-    referenceImages: args.images.map((img) => img.dataUrl),
+    referenceImages,
     aspectRatio: args.ratio,
     size: targetSize,
     resolution: args.settings.imageResolution,
@@ -2809,30 +2469,17 @@ async function runImageGeneration(args: {
     return;
   }
   const size = await readImageSize(res.images[0]).catch(() => null);
-  const reviewNote = buildBabyAssetReviewNote({
-    moduleId: args.moduleId,
-    moduleName: args.moduleName,
-    ratio: args.ratio,
-    targetSize,
-    width: size?.width,
-    height: size?.height,
-    settings: args.settings,
-    prompt: finalPrompt
-  });
-  const item = args.addGalleryItem({
+  args.addGalleryItem({
     type: 'image',
     moduleName: args.moduleName,
     filename: `${args.filenamePrefix}_${Date.now()}.png`,
     dataUrl: res.images[0],
     prompt: finalPrompt,
-    note: reviewNote,
-    tags: babyAssetTags(args.moduleId, args.settings),
     width: size?.width,
     height: size?.height,
     targetSize,
     targetResolution: args.settings.imageResolution
   });
-  markWorkflowStepReady(args.moduleId, item.id);
   args.state.setMessage('生成完成，已进入右侧资产库');
 }
 
@@ -2840,6 +2487,9 @@ async function runTextAnalysis(args: {
   settings: AppSettings;
   state: ReturnType<typeof useGenerateState>;
   images: UploadedImage[];
+  logo?: LogoAsset | null;
+  sizeColumns?: SizeChartColumn[];
+  sizeRows?: SizeChartRow[];
   prompt: string;
   moduleName: string;
   filenamePrefix: string;
@@ -2852,38 +2502,40 @@ async function runTextAnalysis(args: {
   const endpointError = assertEndpoint(endpoint, '视觉/文本模型');
   if (endpointError) {
     args.state.setError(endpointError);
-    return false;
+    return;
   }
   if (args.requireImages !== false && args.images.length === 0) {
     args.state.setError('请至少上传一张商品、参考或场景图片');
-    return false;
+    return;
   }
 
   args.state.setBusy(true);
   args.state.setError('');
   args.state.setMessage(args.message || '正在分析并生成文本...');
+  const finalPrompt = args.prompt + buildReferenceImageContext(args.images) + buildLogoContext(args.logo || null) + buildSizeChartContext(args.sizeColumns || [], args.sizeRows || []);
+  const referenceImages = [...args.images.map((img) => img.dataUrl)];
+  if (args.logo?.dataUrl) referenceImages.push(args.logo.dataUrl);
   const res = await window.cloudatlas.analyzeImage({
     ...endpointPayload(endpoint),
-    prompt: args.prompt,
-    referenceImages: args.images.map((img) => img.dataUrl),
-    images: args.images.map((img) => img.dataUrl),
+    prompt: finalPrompt,
+    referenceImages,
+    images: referenceImages,
     temperature: 0.35
   });
   args.state.setBusy(false);
   if (!res.success || !res.text?.trim()) {
     args.state.setError(res.error || '文本生成失败，接口没有返回内容');
-    return false;
+    return;
   }
   args.setResultText(res.text);
-  const item = args.addGalleryItem({
+  args.addGalleryItem({
     type: 'text',
     moduleName: args.moduleName,
     filename: `${args.filenamePrefix}_${Date.now()}.txt`,
     text: res.text,
-    prompt: args.prompt
+    prompt: finalPrompt
   });
   args.state.setMessage(`${args.moduleName}已生成，并进入右侧资产库`);
-  return item;
 }
 
 function endpointHealth(endpoint: AppSettings['image']) {
@@ -2934,20 +2586,18 @@ function cloneSettings(settings: AppSettings): AppSettings {
 }
 
 function ModuleShell(props: {
-  moduleId?: ModuleId;
   title: string;
+  moduleName: string;
   busy: boolean;
   error: string;
   message: string;
   prompt: string;
+  images?: UploadedImage[];
+  logo?: LogoAsset | null;
   onGenerate: () => void;
   secondaryAction?: { label: string; onClick: () => void };
   children: React.ReactNode;
 }) {
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
-  const clearActiveWorkflowHint = useAppStore((state) => state.clearActiveWorkflowHint);
-  const visibleHint = props.moduleId && activeWorkflowHint?.targetModule === props.moduleId ? activeWorkflowHint : null;
-  const guide = getModuleGuide(props.moduleId);
   const savePrompt = () => {
     void window.cloudatlas.saveFile({ content: props.prompt, defaultName: `prompt_${Date.now()}.txt` });
   };
@@ -2956,24 +2606,11 @@ function ModuleShell(props: {
     <div className="workbench">
       <section className="module-card controls">
         <div className="module-title"><h2>{props.title}</h2></div>
-        {visibleHint && (
-          <div className="workflow-hint-card">
-            <div>
-              <span>{visibleHint.source}</span>
-              <strong>{visibleHint.title}</strong>
-              <p>{visibleHint.detail}</p>
-            </div>
-            <button className="asset-action-btn" type="button" onClick={clearActiveWorkflowHint}>关闭</button>
-          </div>
-        )}
         <div className="process-strip" aria-label="业务流程">
-          {guide.process.map((step, index) => <span key={step}><b>{String(index + 1).padStart(2, '0')}</b> {step}</span>)}
-        </div>
-        <div className="operator-guide-panel">
-          <strong>操作提示</strong>
-          <div>
-            {guide.tips.map((tip) => <span key={tip}>{tip}</span>)}
-          </div>
+          <span><b>01</b> 素材</span>
+          <span><b>02</b> 指令</span>
+          <span><b>03</b> 生成</span>
+          <span><b>04</b> 入库</span>
         </div>
         {props.children}
         <ImageConstraintPanel />
@@ -2987,29 +2624,128 @@ function ModuleShell(props: {
             </button>
           )}
         </div>
-        <OperationStatusPanel
-          busy={props.busy}
-          error={props.error}
-          message={props.message}
-          busyTitle="正在生成"
-          successTitle="已完成"
-          progressSteps={guide.progress}
-          idleText="设置好商品图、场景、尺寸和锁定项后，点击生成。结果会自动进入右侧资产库。"
-        />
-      </section>
-      <section className="module-card prompt-card">
-        <div className="panel-header">
-          <strong>提示词工程</strong>
-          <button className="icon-btn" type="button" title="保存提示词" onClick={savePrompt}>
-            <Save size={15} />
-          </button>
-        </div>
+        {props.error && <div className="alert error">{props.error}</div>}
+        {props.message && <div className="alert ok">{props.message}</div>}
         <details className="prompt-details">
           <summary>查看当前生成指令</summary>
-          <PromptPreview prompt={withImageConstraints(props.prompt, useAppStore.getState().settings)} />
+          <PromptPreview prompt={withImageConstraints(props.prompt + buildReferenceImageContext(props.images || []) + buildLogoContext(props.logo || null), useAppStore.getState().settings)} />
         </details>
       </section>
+      <WorkbenchResultArea moduleName={props.moduleName} busy={props.busy} message={props.message} />
     </div>
+  );
+}
+
+// 结果区模块别名：详情页、这类工作台会生成多个子模块（详情页长图 / 详情页说明 等）
+// 短视频工作台会落到 视频大师故事板 / 视频分镜重绘 / 视频逐帧分析 / 视频商品适配 等
+const WORKBENCH_RESULT_ALIASES: Record<string, string[]> = {
+  '详情页': ['详情页', '详情页长图', '详情页说明', '详情页自定义预设'],
+  '短视频': ['短视频', '视频大师故事板', '视频分镜重绘', '视频逐帧分析', '视频商品适配'],
+  '服装文案': ['服装文案', '视觉文案'],
+  '企划大脑': ['企划大脑', '业务增强']
+};
+
+function matchesResultArea(itemModule: string | undefined, propModule: string): boolean {
+  if (!itemModule) return false;
+  if (itemModule === propModule) return true;
+  if (itemModule.startsWith(propModule + ' /')) return true;
+  const aliases = WORKBENCH_RESULT_ALIASES[propModule];
+  if (aliases) {
+    for (const alias of aliases) {
+      if (itemModule === alias) return true;
+      if (itemModule.startsWith(alias + ' /')) return true;
+    }
+  }
+  return false;
+}
+
+function WorkbenchResultArea(props: {
+  moduleName?: string;
+  busy?: boolean;
+  message?: string;
+  liveText?: string;
+  children?: React.ReactNode;
+}) {
+  const gallery = useAppStore((state) => state.gallery);
+  const items = React.useMemo(() => {
+    if (!props.moduleName) return [];
+    return gallery
+      .filter((item) => matchesResultArea(item.moduleName, props.moduleName!))
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }, [gallery, props.moduleName]);
+  const latestImage = items.find((item) => item.type === 'image' && item.dataUrl) || null;
+  const latestVideo = items.find((item) => item.type === 'video' && item.dataUrl) || null;
+  const latestText = items.find((item) => item.type === 'text' && item.text) || null;
+  // 优先：图片 > 视频 > 文本
+  const latest = latestImage || latestVideo || latestText || null;
+  const hasAny = items.length > 0;
+
+  return (
+    <section className="result-area" aria-label="生成结果预览">
+      <div className="result-area-head">
+        <h2>
+          {props.busy ? <span className="pulse-dot" aria-hidden /> : null}
+          生成结果
+        </h2>
+        <div className="meta">
+          {latest ? (
+            <>
+              <b>{latest.filename}</b>
+              {latest.type === 'image' && latest.width && latest.height ? (
+                <span>· {latest.width}×{latest.height}</span>
+              ) : null}
+              {latest.type === 'video' ? <span>· 视频</span> : null}
+              {latest.type === 'text' ? <span>· 文本</span> : null}
+            </>
+          ) : (
+            <span>等待生成</span>
+          )}
+        </div>
+      </div>
+      <div className="result-area-body">
+        {props.children}
+        {!props.children && latestImage ? (
+          <img src={latestImage.dataUrl} alt={latestImage.filename} />
+        ) : null}
+        {!props.children && !latestImage && latestVideo ? (
+          <video src={latestVideo.dataUrl} controls autoPlay />
+        ) : null}
+        {!props.children && !latestImage && !latestVideo && latestText ? (
+          <pre>{latestText.text}</pre>
+        ) : null}
+        {!props.children && !latest && props.liveText ? <pre>{props.liveText}</pre> : null}
+        {!props.children && !latest && !props.liveText && !props.busy ? (
+          <div className="result-area-empty">
+            <div className="ring">
+              <Wand2 size={28} />
+            </div>
+            <b>等待首次生成</b>
+            <p>完成左侧操作后，生成结果会出现在这里，并自动进入右侧资产库。</p>
+          </div>
+        ) : null}
+        {!props.children && !latest && !props.liveText && props.busy ? (
+          <div className="result-area-empty">
+            <div className="ring">
+              <Sparkles size={28} />
+            </div>
+            <b>正在生成</b>
+            <p>{props.message || '请稍候，AI 正在处理请求...'}</p>
+          </div>
+        ) : null}
+      </div>
+      {latest ? (
+        <div className="result-area-foot">
+          <div className="meta">
+            <b>{latest.moduleName}</b>
+            {latest.targetSize ? <span> · {latest.targetSize}</span> : null}
+            {latest.targetResolution ? <span> · {latest.targetResolution}</span> : null}
+          </div>
+          {!latestImage && !latestVideo && hasAny ? (
+            <span className="result-area-foot-hint">提示：图片结果会优先显示</span>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -3043,10 +2779,8 @@ function AppTopBar(props: {
   active: ModuleId;
   sidebarCollapsed: boolean;
   assetPanelCollapsed: boolean;
-  theme: 'light' | 'dark';
   onToggleSidebar: () => void;
   onToggleAssetPanel: () => void;
-  onToggleTheme: () => void;
   onSelectModule: (id: ModuleId) => void;
 }) {
   const gallery = useAppStore((state) => state.gallery);
@@ -3054,7 +2788,6 @@ function AppTopBar(props: {
   const meta = moduleMeta[props.active];
   const endpointReady = [settings.image, settings.vision, settings.video]
     .filter((endpoint) => endpoint.apiKey.trim() && endpoint.baseUrl.trim() && endpoint.model.trim()).length;
-  const activeModule = modules.find((item) => item.id === props.active);
   return (
     <header className="app-topbar">
       <div className="topbar-left">
@@ -3064,7 +2797,6 @@ function AppTopBar(props: {
         <div className="topbar-title">
           <span className="eyebrow">萌衣数创</span>
           <strong>{meta.headline}</strong>
-          <small className="topbar-subtitle">{meta.summary}</small>
         </div>
       </div>
       <nav className="top-workflow-tabs" aria-label="核心生产流程">
@@ -3081,16 +2813,9 @@ function AppTopBar(props: {
         })}
       </nav>
       <div className="topbar-status">
-        <span className="mode-pill">
-          <Sparkles size={14} />
-          {activeModule?.label || '模块'}
-        </span>
+        <span>{modules.find((item) => item.id === props.active)?.label || '模块'}</span>
         <span>{gallery.length} 素材</span>
         <span>{endpointReady}/3 模型</span>
-        <button className="asset-dock-toggle theme-toggle" type="button" onClick={props.onToggleTheme}>
-          <SunMoon size={16} />
-          {props.theme === 'light' ? '日间' : '夜间'}
-        </button>
         <button className="asset-dock-toggle" type="button" onClick={props.onToggleAssetPanel}>
           {props.assetPanelCollapsed ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
           {props.assetPanelCollapsed ? '展开资产库' : '收起资产库'}
@@ -3105,14 +2830,6 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
   const settings = useAppStore((state) => state.settings);
   const endpointReady = (endpoint: AppSettings['image']) => Boolean(endpoint.apiKey.trim() && endpoint.baseUrl.trim() && endpoint.model.trim());
   const readyCount = [settings.image, settings.vision, settings.video].filter(endpointReady).length;
-  const homeQualityChecks = buildBabyQualityChecks({
-    settings,
-    gallery,
-    referenceCount: gallery.filter((item) => item.type === 'image').length,
-    category: '0-3岁宝宝服饰',
-    note: '首页总览',
-    ratio: '1:1'
-  });
   const workflow: Array<{ id: ModuleId; step: string; title: string; text: string; icon: React.ElementType }> = [
     { id: 'flatlay', step: '01', title: '平铺摄影', text: '上传服装参考图，锁定衣领、袖口、材质和版型，生成可上架的主图素材。', icon: Shirt },
     { id: 'indoor', step: '02', title: '室内实拍', text: '生成棚拍、居家、展厅和生活方式室内模特图，支持单张精选和九宫格。', icon: House },
@@ -3128,7 +2845,7 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
     { id: 'workspace', step: '12', title: '生产看板', text: '整理素材看板、任务拆解、生产流程、结果编排和交付说明。', icon: Network },
     { id: 'commerce', step: '13', title: '业务增强路线', text: '按 1.0.2 到 1.0.9 逐项补齐婴幼儿专项、上架资料、交付检查、详情区块和发布日历。', icon: PackageCheck },
     { id: 'video', step: '14', title: '短视频故事板', text: '按本地视频大师案例生成故事板，再把故事板或首图提交到你自己的视频模型中转接口。', icon: Film },
-    { id: 'tools', step: '15', title: '本地后处理工具', text: 'RealESRGAN 超分、Vtracer 矢量化、FFmpeg 合并视频，结果直接进入资产库。', icon: Wrench }
+    { id: 'tools', step: '15', title: '本地后处理工具', text: 'RealESRGAN 超分、Vtracer 矢量化、FFmpeg 合并视频，不依赖云端后台。', icon: Wrench }
   ];
 
   return (
@@ -3166,7 +2883,7 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
 
       <section className="workflow-board">
         <div className="section-title">
-          <span className="eyebrow">生产流程</span>
+          <span className="eyebrow">Production Flow</span>
           <h2>素材生产入口</h2>
         </div>
         <div className="workflow-grid">
@@ -3186,7 +2903,7 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
 
       <section className="handoff-panel">
         <div className="section-title">
-          <span className="eyebrow">质量重点</span>
+          <span className="eyebrow">Quality Focus</span>
           <h2>宝宝服饰重点检查</h2>
         </div>
         <div className="quality-list">
@@ -3196,18 +2913,16 @@ function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
           <span>安全表达</span>
         </div>
       </section>
-
-      <BabyQualityPanel title="当前工作台准备度" checks={homeQualityChecks} />
     </div>
   );
 }
 
 function FlatlayModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('retouch');
   const [view, setView] = React.useState('front');
   const [scene, setScene] = React.useState('studio');
@@ -3220,7 +2935,7 @@ function FlatlayModule() {
   const [gridMode, setGridMode] = React.useState('none');
   const [customPrompt, setCustomPrompt] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
-  const prompt = withWorkflowHint(buildFlatlayPrompt({
+  const prompt = buildFlatlayPrompt({
     mode,
     scene,
     ratio,
@@ -3233,7 +2948,7 @@ function FlatlayModule() {
     lightTag: lightTag[0],
     lampTag: lampTag[0],
     gridMode
-  }), 'flatlay', activeWorkflowHint);
+  });
 
   const generate = async () => {
     const endpoint = settings.image;
@@ -3244,12 +2959,14 @@ function FlatlayModule() {
     state.setBusy(true);
     state.setError('');
     state.setMessage('正在生成...');
-    const finalPrompt = withImageConstraints(prompt, settings);
+    const finalPrompt = withImageConstraints(prompt + buildReferenceImageContext(images) + buildLogoContext(logo), settings);
     const targetSize = ratioToSize(ratio, settings.imageResolution);
+    const referenceImages = [...images.map((img) => img.dataUrl)];
+    if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
     const res = await window.cloudatlas.generateImage({
       ...endpointPayload(endpoint),
       prompt: finalPrompt,
-      referenceImages: images.map((img) => img.dataUrl),
+      referenceImages,
       aspectRatio: ratio,
       size: targetSize,
       resolution: settings.imageResolution,
@@ -3258,36 +2975,14 @@ function FlatlayModule() {
     state.setBusy(false);
     if (!res.success || !res.images?.[0]) return state.setError(res.error || '生成失败，接口没有返回图片');
     const size = await readImageSize(res.images[0]).catch(() => null);
-    const moduleName = '平铺/精修';
-    const item = addGalleryItem({
-      type: 'image',
-      moduleName,
-      filename: `flatlay_${Date.now()}.png`,
-      dataUrl: res.images[0],
-      prompt: finalPrompt,
-      note: buildBabyAssetReviewNote({
-        moduleId: 'flatlay',
-        moduleName,
-        ratio,
-        targetSize,
-        width: size?.width,
-        height: size?.height,
-        settings,
-        prompt: finalPrompt
-      }),
-      tags: babyAssetTags('flatlay', settings),
-      width: size?.width,
-      height: size?.height,
-      targetSize,
-      targetResolution: settings.imageResolution
-    });
-    markWorkflowStepReady('flatlay', item.id);
+    addGalleryItem({ type: 'image', moduleName: '平铺/精修', filename: `flatlay_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt, width: size?.width, height: size?.height, targetSize, targetResolution: settings.imageResolution });
     state.setMessage('生成完成');
   };
 
   return (
-    <ModuleShell moduleId="flatlay" title="服装平铺/精修" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt}>
+    <ModuleShell title="服装平铺/精修" moduleName="平铺/精修" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="平铺摄影" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <OptionCardGroup
         label="拍摄模式"
         value={mode}
@@ -3347,10 +3042,10 @@ function FlatlayModule() {
 
 function IndoorModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('single');
   const [scene, setScene] = React.useState('studio');
   const [realism, setRealism] = React.useState('commercial');
@@ -3359,7 +3054,7 @@ function IndoorModule() {
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
-  const prompt = withWorkflowHint(buildIndoorShootPrompt({
+  const prompt = buildIndoorShootPrompt({
     mode,
     scene,
     ratio,
@@ -3368,15 +3063,15 @@ function IndoorModule() {
     customPrompt,
     detailPrompt: buildGarmentDetailPrompt(detailText),
     fitPrompt: buildGarmentFitPrompt(fitText)
-  }), 'indoor', activeWorkflowHint);
+  });
 
   const generate = () => runImageGeneration({
     settings,
     state,
     images,
+    logo,
     prompt,
     ratio,
-    moduleId: 'indoor',
     moduleName: '室内实拍',
     filenamePrefix: mode === 'grid9' ? 'indoor_grid9' : 'indoor',
     addGalleryItem,
@@ -3384,8 +3079,9 @@ function IndoorModule() {
   });
 
   return (
-    <ModuleShell moduleId="indoor" title="室内实拍" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt}>
+    <ModuleShell title="室内实拍" moduleName="室内实拍" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="室内实拍" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="生成模式" value={mode} options={indoorShotModes} onChange={setMode} />
       <SelectField label="室内场景" value={scene} options={indoorSceneOptions} onChange={setScene} />
       <SelectField label="真人感逻辑" value={realism} options={realismOptions} onChange={setRealism} />
@@ -3403,10 +3099,10 @@ function IndoorModule() {
 
 function OutdoorModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('single');
   const [scene, setScene] = React.useState('street');
   const [realism, setRealism] = React.useState('commercial');
@@ -3415,7 +3111,7 @@ function OutdoorModule() {
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
-  const prompt = withWorkflowHint(buildOutdoorShootPrompt({
+  const prompt = buildOutdoorShootPrompt({
     mode,
     scene,
     ratio,
@@ -3424,15 +3120,15 @@ function OutdoorModule() {
     customPrompt,
     detailPrompt: buildGarmentDetailPrompt(detailText),
     fitPrompt: buildGarmentFitPrompt(fitText)
-  }), 'outdoor', activeWorkflowHint);
+  });
 
   const generate = () => runImageGeneration({
     settings,
     state,
     images,
+    logo,
     prompt,
     ratio,
-    moduleId: 'outdoor',
     moduleName: '室外拍摄',
     filenamePrefix: mode === 'grid9' ? 'outdoor_grid9' : 'outdoor',
     addGalleryItem,
@@ -3440,8 +3136,9 @@ function OutdoorModule() {
   });
 
   return (
-    <ModuleShell moduleId="outdoor" title="室外拍摄" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt}>
+    <ModuleShell title="室外拍摄" moduleName="室外拍摄" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="室外拍摄" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="生成模式" value={mode} options={outdoorShotModes} onChange={setMode} />
       <SelectField label="户外场景" value={scene} options={outdoorSceneOptions} onChange={setScene} />
       <SelectField label="真人感逻辑" value={realism} options={realismOptions} onChange={setRealism} />
@@ -3459,10 +3156,10 @@ function OutdoorModule() {
 
 function RetouchModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('polish');
   const [ratio, setRatio] = React.useState<Ratio>('3:4');
   const [modelProfile, setModelProfile] = React.useState('真实服装模特，身材比例自然，保留原图人物气质和服装上身关系');
@@ -3471,7 +3168,7 @@ function RetouchModule() {
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
-  const prompt = withWorkflowHint(buildRetouchStudioPrompt({
+  const prompt = buildRetouchStudioPrompt({
     mode,
     ratio,
     poseText,
@@ -3480,15 +3177,15 @@ function RetouchModule() {
     customPrompt,
     detailPrompt: buildGarmentDetailPrompt(detailText),
     fitPrompt: buildGarmentFitPrompt(fitText)
-  }), 'retouch', activeWorkflowHint);
+  });
 
   const generate = () => runImageGeneration({
     settings,
     state,
     images,
+    logo,
     prompt,
     ratio,
-    moduleId: 'retouch',
     moduleName: '修图工作室',
     filenamePrefix: mode === 'grid9' ? 'retouch_grid9' : mode === 'replace' ? 'replace_model' : 'retouch',
     addGalleryItem,
@@ -3496,8 +3193,9 @@ function RetouchModule() {
   });
 
   return (
-    <ModuleShell moduleId="retouch" title="修图工作室" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt}>
+    <ModuleShell title="修图工作室" moduleName="修图工作室" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="修图工作室" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="修图模式" value={mode} options={retouchModes} onChange={setMode} />
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
@@ -3513,10 +3211,10 @@ function RetouchModule() {
 
 function DesignerModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [task, setTask] = React.useState('expand');
   const [ratio, setRatio] = React.useState<Ratio>('1:1');
   const [category, setCategory] = React.useState('女装上衣');
@@ -3524,7 +3222,9 @@ function DesignerModule() {
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
-  const prompt = withWorkflowHint(buildDesignerPrompt({
+  const [batchCount, setBatchCount] = React.useState('1');
+
+  const prompt = buildDesignerPrompt({
     task,
     ratio,
     category,
@@ -3532,7 +3232,26 @@ function DesignerModule() {
     customPrompt,
     detailPrompt: buildGarmentDetailPrompt(detailText),
     fitPrompt: buildGarmentFitPrompt(fitText)
-  }), 'designer', activeWorkflowHint);
+  });
+
+  const getBatchVariationPrompt = (index: number, total: number): string => {
+    if (total === 1) return '';
+    
+    const variations = [
+      '保持基础方案，偏稳妥商业款',
+      '强调版型变化',
+      '强调细节变化',
+      '强调配色变化',
+      '强调面料变化',
+      '强调图案/装饰变化',
+      '强调系列感',
+      '强调高级感',
+      '强调爆款视觉'
+    ];
+    
+    const variation = variations[index] || variations[index % variations.length];
+    return `\n\n[本次生成重点] ${variation}。注意：不要改变品类，不要改变用户上传参考图里的核心衣服结构，不要乱加 Logo，Logo 仍按现有 Logo 规则处理。`;
+  };
 
   const generate = async () => {
     const endpoint = settings.image;
@@ -3542,59 +3261,79 @@ function DesignerModule() {
 
     state.setBusy(true);
     state.setError('');
-    state.setMessage('正在生成设计...');
+    
     const outputRatio: Ratio = task === 'extract4way' || task === 'extract11' ? '1:1' : ratio;
     const call = task === 'extract11' ? window.cloudatlas.editImage : window.cloudatlas.generateImage;
-    const finalPrompt = withImageConstraints(prompt, settings);
     const targetSize = ratioToSize(outputRatio, settings.imageResolution);
-    const res = await call({
-      ...endpointPayload(endpoint),
-      prompt: finalPrompt,
-      imageData: images[0]?.dataUrl,
-      referenceImages: images.map((img) => img.dataUrl),
-      aspectRatio: outputRatio,
-      size: targetSize,
-      resolution: settings.imageResolution,
-      thinkingMode: task === 'extract11' ? 'High' : settings.thinkingMode,
-      background: 'opaque',
-      outputFormat: 'png'
-    });
+    const referenceImages = [...images.map((img) => img.dataUrl)];
+    if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
+    
+    let successCount = 0;
+    const total = parseInt(batchCount, 10);
+    
+    for (let i = 0; i < total; i++) {
+      state.setMessage(`正在生成 ${i + 1}/${total}...`);
+      
+      const variationPrompt = getBatchVariationPrompt(i, total);
+      const finalPrompt = withImageConstraints(prompt + variationPrompt + buildReferenceImageContext(images) + buildLogoContext(logo), settings);
+      
+      try {
+        const res = await call({
+          ...endpointPayload(endpoint),
+          prompt: finalPrompt,
+          imageData: images[0]?.dataUrl,
+          referenceImages,
+          aspectRatio: outputRatio,
+          size: targetSize,
+          resolution: settings.imageResolution,
+          thinkingMode: task === 'extract11' ? 'High' : settings.thinkingMode,
+          background: 'opaque',
+          outputFormat: 'png'
+        });
+        
+        if (!res.success || !res.images?.[0]) {
+          throw new Error(res.error || '生成失败，接口没有返回图片');
+        }
+        
+        const label = designerTasks.find((item) => item.id === task)?.label || '设计师';
+        const size = await readImageSize(res.images[0]).catch(() => null);
+        const batchSuffix = total > 1 ? `_batch_${String(i + 1).padStart(2, '0')}` : '';
+        addGalleryItem({
+          type: 'image',
+          moduleName: '设计师',
+          filename: `designer_${task}${batchSuffix}_${Date.now()}.png`,
+          dataUrl: res.images[0],
+          prompt: finalPrompt,
+          width: size?.width,
+          height: size?.height,
+          targetSize,
+          targetResolution: settings.imageResolution
+        });
+        
+        successCount++;
+      } catch (error) {
+        state.setBusy(false);
+        if (successCount > 0) {
+          state.setError(`已完成 ${successCount} 张，第 ${i + 1} 张失败：${error instanceof Error ? error.message : String(error)}`);
+        } else {
+          state.setError(error instanceof Error ? error.message : String(error));
+        }
+        return;
+      }
+    }
+    
     state.setBusy(false);
-    if (!res.success || !res.images?.[0]) return state.setError(res.error || '生成失败，接口没有返回图片');
-    const label = designerTasks.find((item) => item.id === task)?.label || '设计师';
-    const size = await readImageSize(res.images[0]).catch(() => null);
-    const item = addGalleryItem({
-      type: 'image',
-      moduleName: '设计师',
-      filename: `designer_${task}_${Date.now()}.png`,
-      dataUrl: res.images[0],
-      prompt: finalPrompt,
-      note: buildBabyAssetReviewNote({
-        moduleId: 'designer',
-        moduleName: '设计师',
-        ratio: outputRatio,
-        targetSize,
-        width: size?.width,
-        height: size?.height,
-        settings,
-        prompt: finalPrompt
-      }),
-      tags: babyAssetTags('designer', settings),
-      width: size?.width,
-      height: size?.height,
-      targetSize,
-      targetResolution: settings.imageResolution
-    });
-    markWorkflowStepReady('designer', item.id);
-    state.setMessage(`${label}完成，已进入右侧资产库`);
+    state.setMessage(`批量生成完成，共 ${successCount} 张`);
   };
 
   return (
-    <ModuleShell moduleId="designer" title="设计师" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt}>
+    <ModuleShell title="设计师" moduleName="设计师" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="设计师" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="任务" value={task} options={designerTasks} onChange={setTask} />
       <Field label="品类"><input value={category} onChange={(e) => setCategory(e.target.value)} /></Field>
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
+      <SelectField label="生成数量" value={batchCount} options={[{ value: '1', label: '1 张' }, { value: '4', label: '4 张' }, { value: '9', label: '9 张' }]} onChange={setBatchCount} />
       <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} placeholder="仅对爆款延续、系列、灵感、搭配类任务生效；线稿/印花/制版图不会强行加入模特。" /></Field>
       <Field label="版型控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：延续原款廓形，肩宽和衣长不变，只允许袖口/领口做轻微变化。" /></Field>
@@ -3606,15 +3345,15 @@ function DesignerModule() {
 
 function PosterModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('smart');
   const [ratio, setRatio] = React.useState<Ratio>('3:4');
   const [holiday, setHoliday] = React.useState('五一劳动节');
   const [customPrompt, setCustomPrompt] = React.useState('');
-  const prompt = withWorkflowHint(buildPosterPrompt({ mode, ratio, customPrompt, holiday, language: 'Simplified Chinese' }), 'poster', activeWorkflowHint);
+  const prompt = buildPosterPrompt({ mode, ratio, customPrompt, holiday, language: 'Simplified Chinese' });
 
   const generate = async () => {
     const endpoint = settings.image;
@@ -3625,12 +3364,14 @@ function PosterModule() {
     state.setBusy(true);
     state.setError('');
     state.setMessage('正在生成海报...');
-    const finalPrompt = withImageConstraints(prompt, settings);
+    const finalPrompt = withImageConstraints(prompt + buildReferenceImageContext(images) + buildLogoContext(logo), settings);
     const targetSize = ratioToSize(ratio, settings.imageResolution);
+    const referenceImages = [...images.map((img) => img.dataUrl)];
+    if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
     const res = await window.cloudatlas.generateImage({
       ...endpointPayload(endpoint),
       prompt: finalPrompt,
-      referenceImages: images.map((img) => img.dataUrl),
+      referenceImages,
       aspectRatio: ratio,
       size: targetSize,
       resolution: settings.imageResolution,
@@ -3639,35 +3380,14 @@ function PosterModule() {
     state.setBusy(false);
     if (!res.success || !res.images?.[0]) return state.setError(res.error || '生成失败，接口没有返回图片');
     const size = await readImageSize(res.images[0]).catch(() => null);
-    const item = addGalleryItem({
-      type: 'image',
-      moduleName: '海报',
-      filename: `poster_${Date.now()}.png`,
-      dataUrl: res.images[0],
-      prompt: finalPrompt,
-      note: buildBabyAssetReviewNote({
-        moduleId: 'poster',
-        moduleName: '海报',
-        ratio,
-        targetSize,
-        width: size?.width,
-        height: size?.height,
-        settings,
-        prompt: finalPrompt
-      }),
-      tags: babyAssetTags('poster', settings),
-      width: size?.width,
-      height: size?.height,
-      targetSize,
-      targetResolution: settings.imageResolution
-    });
-    markWorkflowStepReady('poster', item.id);
-    state.setMessage('海报生成完成，已进入右侧资产库');
+    addGalleryItem({ type: 'image', moduleName: '海报', filename: `poster_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt, width: size?.width, height: size?.height, targetSize, targetResolution: settings.imageResolution });
+    state.setMessage('海报生成完成');
   };
 
   return (
-    <ModuleShell moduleId="poster" title="海报设计" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt}>
+    <ModuleShell title="海报设计" moduleName="海报" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="海报" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="模式" value={mode} options={posterModes} onChange={setMode} />
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <Field label="节日/主题"><input value={holiday} onChange={(e) => setHoliday(e.target.value)} /></Field>
@@ -3678,13 +3398,13 @@ function PosterModule() {
 
 function DetailModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const customDetailPresets = useAppStore((state) => state.customDetailPresets);
   const addCustomDetailPreset = useAppStore((state) => state.addCustomDetailPreset);
   const removeCustomDetailPreset = useAppStore((state) => state.removeCustomDetailPreset);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [templateImages, setTemplateImages] = React.useState<UploadedImage[]>([]);
   const [presetId, setPresetId] = React.useState(detailPresets[0].id);
   const [screenNumber, setScreenNumber] = React.useState('1');
@@ -3694,6 +3414,21 @@ function DetailModule() {
   const [resultText, setResultText] = React.useState('');
   const [detailSlideImages, setDetailSlideImages] = React.useState<Array<{ screenIndex: number; label: string; dataUrl: string; filename: string }>>([]);
   const [presetEditor, setPresetEditor] = React.useState<DetailPreset | null>(null);
+  const [sizeColumns, setSizeColumns] = React.useState<SizeChartColumn[]>([
+    { id: 'size', label: '尺码' },
+    { id: 'length', label: '衣长' },
+    { id: 'bust', label: '胸围' },
+    { id: 'hip', label: '臀围' },
+    { id: 'sleeve', label: '袖长' },
+    { id: 'height', label: '适合身高' },
+    { id: 'weight', label: '体重' },
+    { id: 'age', label: '月龄' }
+  ]);
+  const [sizeRows, setSizeRows] = React.useState<SizeChartRow[]>([
+    { id: 'row1', values: {} },
+    { id: 'row2', values: {} },
+    { id: 'row3', values: {} }
+  ]);
   const allDetailPresets = React.useMemo(() => [...customDetailPresets, ...detailPresets], [customDetailPresets]);
   const selectedPreset = allDetailPresets.find((preset) => preset.id === presetId) || allDetailPresets[0] || detailPresets[0];
   const selectedIsCustom = customDetailPresets.some((preset) => preset.id === selectedPreset.id);
@@ -3714,8 +3449,7 @@ function DetailModule() {
     customPrompt,
     language
   });
-  const prompt = withWorkflowHint(`${deckBriefPrompt}\n\n--- 当前详情页生图指令 ---\n${slidePrompt}`, 'detail', activeWorkflowHint);
-  const deckBriefPromptWithWorkflow = withWorkflowHint(deckBriefPrompt, 'detail', activeWorkflowHint);
+  const prompt = `${deckBriefPrompt}\n\n--- 当前详情页生图指令 ---\n${slidePrompt}`;
 
   React.useEffect(() => {
     setPresetEditor(JSON.parse(JSON.stringify(selectedPreset)) as DetailPreset);
@@ -3732,6 +3466,33 @@ function DetailModule() {
       return { ...current, screens };
     });
   };
+
+  const handleSizeCellChange = (rowId: string, colId: string, value: string) => {
+    setSizeRows(prev => prev.map(row =>
+      row.id === rowId ? { ...row, values: { ...row.values, [colId]: value } } : row
+    ));
+  };
+  const addSizeRow = () => {
+    setSizeRows(prev => [...prev, { id: `row${Date.now()}`, values: {} }]);
+  };
+  const removeSizeRow = (rowId: string) => {
+    setSizeRows(prev => prev.filter(row => row.id !== rowId));
+  };
+  const addSizeColumn = () => {
+    const label = window.prompt('请输入列名：');
+    if (label?.trim()) {
+      setSizeColumns(prev => [...prev, { id: `col${Date.now()}`, label: label.trim() }]);
+    }
+  };
+  const removeSizeColumn = (colId: string) => {
+    setSizeColumns(prev => prev.filter(col => col.id !== colId));
+    setSizeRows(prev => prev.map(row => {
+      const newValues = { ...row.values };
+      delete newValues[colId];
+      return { ...row, values: newValues };
+    }));
+  };
+
   const saveEditedDetailPreset = () => {
     if (!presetEditor) return;
     const now = Date.now();
@@ -3747,20 +3508,128 @@ function DetailModule() {
     state.setMessage(selectedIsCustom ? '已保存自定义详情页预设修改' : '已另存为自定义详情页预设');
   };
 
-  const generateBrief = async () => {
-    const item = await runTextAnalysis({
-      settings,
-      state,
-      images,
-      prompt: deckBriefPromptWithWorkflow,
-      moduleName: `详情页说明 / ${selectedPreset.name}`,
-      filenamePrefix: `detail_brief_${selectedPreset.id}`,
-      addGalleryItem,
-      setResultText,
-      requireImages: false,
-      message: '正在生成详情页生产说明...'
-    });
-    if (item) markWorkflowStepReady('detail', item.id);
+  const generateBrief = () => runTextAnalysis({
+    settings,
+    state,
+    images,
+    logo,
+    sizeColumns,
+    sizeRows,
+    prompt: deckBriefPrompt,
+    moduleName: `详情页说明 / ${selectedPreset.name}`,
+    filenamePrefix: `detail_brief_${selectedPreset.id}`,
+    addGalleryItem,
+    setResultText,
+    requireImages: false,
+    message: '正在生成详情页生产说明...'
+  });
+
+  const analyzeProductPlan = async () => {
+    if (!images || images.length === 0) {
+      state.setError('请先上传产品参考图，再进行 AI 分析。');
+      return;
+    }
+    state.setBusy(true);
+    state.setError('');
+    state.setMessage('正在进行 AI 产品方案分析...');
+    try {
+      const analysisPrompt = buildDetailAiAnalysisPrompt({
+        presetName: selectedPreset.name,
+        presetScreens: selectedPreset.screens.map(s => ({
+          index: s.index,
+          label: s.label,
+          displayType: s.displayType
+        }))
+      });
+      const finalPrompt = analysisPrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows);
+      const referenceImages = [...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
+      const res = await window.cloudatlas.analyzeImage({
+        ...endpointPayload(settings.vision),
+        prompt: finalPrompt,
+        referenceImages,
+        images: referenceImages
+      });
+      
+      if (!res.success || !res.text?.trim()) {
+        throw new Error(res.error || 'AI 分析没有返回内容');
+      }
+      
+      const resultText = res.text;
+
+      let templateParseSuccess = false;
+      let templateName = '';
+      let templateScreenCount = 0;
+      let templateScreenLabels: string[] = [];
+
+      const jsonStart = resultText.indexOf('DETAIL_TEMPLATE_JSON_START');
+      const jsonEnd = resultText.indexOf('DETAIL_TEMPLATE_JSON_END');
+      if (jsonStart !== -1 && jsonEnd !== -1 && jsonEnd > jsonStart) {
+        try {
+          const jsonStr = resultText.substring(jsonStart + 'DETAIL_TEMPLATE_JSON_START'.length, jsonEnd).trim();
+          const templateData = JSON.parse(jsonStr);
+          
+          if (templateData && templateData.screens && Array.isArray(templateData.screens)) {
+            const nextPreset: DetailPreset = {
+              id: `ai_detail_${Date.now()}`,
+              name: templateData.name || `AI生成模板 ${new Date().toLocaleString()}`,
+              overallStyle: templateData.overallStyle || '',
+              suitableCategories: templateData.suitableCategories || '',
+              colorPalette: templateData.colorPalette || '',
+              suggestedRefInfo: templateData.suggestedRefInfo || '',
+              screenCount: templateData.screens.length,
+              screens: templateData.screens.map((screen: any, idx: number) => ({
+                index: screen.index || idx + 1,
+                label: screen.label || `屏幕 ${idx + 1}`,
+                style: screen.style || '',
+                design: screen.design || '',
+                copywriting: screen.copywriting || '',
+                layout: screen.layout || '',
+                displayType: normalizeDetailDisplayType(screen.displayType),
+                generationPrompt: screen.generationPrompt || ''
+              }))
+            };
+
+            addCustomDetailPreset(nextPreset);
+            setPresetId(nextPreset.id);
+            setScreenNumber('1');
+            
+            templateParseSuccess = true;
+            templateName = nextPreset.name;
+            templateScreenCount = nextPreset.screenCount;
+            templateScreenLabels = nextPreset.screens.map(s => s.label);
+          }
+        } catch (parseErr) {
+          console.warn('AI 模板 JSON 解析失败:', parseErr);
+        }
+      }
+
+      let displayText = resultText;
+      if (jsonStart !== -1 && jsonEnd !== -1) {
+        displayText = resultText.substring(0, jsonStart).trim();
+      }
+
+      if (templateParseSuccess) {
+        displayText += `\n\n---\n\n【AI 生成详情页模板】\n模板名称：${templateName}\n屏幕数量：${templateScreenCount}\n屏幕列表：\n${templateScreenLabels.map((label, idx) => `${idx + 1}. ${label}`).join('\n')}`;
+      } else if (jsonStart !== -1) {
+        displayText += `\n\n---\n\n【提示】AI 已完成分析，但模板结构解析失败，请重新分析或手动复制方案。`;
+      }
+
+      setResultText(displayText);
+      addGalleryItem({
+        type: 'text',
+        moduleName: '详情页 AI 分析',
+        filename: `detail_ai_plan_${Date.now()}.txt`,
+        text: resultText,
+        prompt: finalPrompt,
+        tags: ['详情页', 'AI分析']
+      });
+      state.setMessage(templateParseSuccess ? `AI 产品方案分析完成，已生成模板：${templateName}` : 'AI 产品方案分析完成');
+    } catch (err) {
+      state.setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      state.setBusy(false);
+    }
   };
 
   const analyzeTemplateImage = async () => {
@@ -3836,7 +3705,6 @@ function DetailModule() {
     state.setBusy(true);
     state.setError('');
     const nextSlides: Array<{ screenIndex: number; label: string; dataUrl: string; filename: string }> = [];
-    let lastGalleryItem: GalleryItem | null = null;
     for (let index = 0; index < indexes.length; index += 1) {
       const pageIndex = indexes[index];
       const screen = selectedPreset.screens[pageIndex] || selectedPreset.screens[0];
@@ -3848,12 +3716,14 @@ function DetailModule() {
         customPrompt,
         language
       });
-      const finalPrompt = withImageConstraints(withWorkflowHint(pagePrompt, 'detail', activeWorkflowHint), settings);
+      const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows), settings);
       state.setMessage(`正在生成详情页 ${index + 1}/${indexes.length}：${screen.label}`);
+      const referenceImages = [...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
       const res = await window.cloudatlas.generateImage({
         ...endpointPayload(endpoint),
         prompt: finalPrompt,
-        referenceImages: images.map((img) => img.dataUrl),
+        referenceImages,
         aspectRatio: ratio,
         size: ratioToSize(ratio, settings.imageResolution),
         resolution: settings.imageResolution,
@@ -3865,29 +3735,12 @@ function DetailModule() {
         return;
       }
       const filename = `detail_${selectedPreset.id}_${String(screen.index).padStart(2, '0')}_${Date.now()}.png`;
-      const targetSize = ratioToSize(ratio, settings.imageResolution);
-      const size = await readImageSize(res.images[0]).catch(() => null);
-      lastGalleryItem = addGalleryItem({
+      addGalleryItem({
         type: 'image',
         moduleName: `详情页 / ${selectedPreset.name}`,
         filename,
         dataUrl: res.images[0],
-        prompt: finalPrompt,
-        note: buildBabyAssetReviewNote({
-          moduleId: 'detail',
-          moduleName: `详情页 / ${selectedPreset.name}`,
-          ratio,
-          targetSize,
-          width: size?.width,
-          height: size?.height,
-          settings,
-          prompt: finalPrompt
-        }),
-        tags: babyAssetTags('detail', settings),
-        width: size?.width,
-        height: size?.height,
-        targetSize,
-        targetResolution: settings.imageResolution
+        prompt: finalPrompt
       });
       nextSlides.push({
         screenIndex: pageIndex,
@@ -3903,7 +3756,6 @@ function DetailModule() {
       ];
       return merged.sort((a, b) => a.screenIndex - b.screenIndex);
     });
-    markWorkflowStepReady('detail', lastGalleryItem?.id);
     state.setBusy(false);
     state.setMessage(indexes.length > 1 ? '详情页全套生成完成，已进入右侧资产库' : '当前详情页生成完成，已进入右侧资产库');
   };
@@ -3918,26 +3770,13 @@ function DetailModule() {
     state.setMessage('正在拼接详情页长图...');
     try {
       const dataUrl = await stitchDetailLongImage(detailSlideImages.map((slide) => slide.dataUrl));
-      const size = await readImageSize(dataUrl).catch(() => null);
-      const item = addGalleryItem({
+      addGalleryItem({
         type: 'image',
         moduleName: `详情页长图 / ${selectedPreset.name}`,
         filename: `detail_long_${selectedPreset.id}_${Date.now()}.png`,
         dataUrl,
-        prompt: deckBriefPrompt,
-        note: [
-          '详情页长图复核',
-          '- 检查每一屏之间是否断层或重复。',
-          '- 检查面料、安全、尺码、洗护、售后区块是否完整。',
-          '- 检查750宽详情页裁切后文字和商品细节是否清楚。',
-          `- 当前长图尺寸：${size?.width && size?.height ? `${size.width}x${size.height}` : '未检测'}`
-        ].join('\n'),
-        tags: ['宝宝服饰', '详情页长图', '待复核'],
-        width: size?.width,
-        height: size?.height,
-        targetResolution: settings.imageResolution
+        prompt: deckBriefPrompt
       });
-      markWorkflowStepReady('detail', item.id);
       state.setMessage('详情页长图已拼接完成，并进入右侧本地资产库');
     } catch (error) {
       state.setError(error instanceof Error ? error.message : '详情页长图拼接失败');
@@ -3950,7 +3789,6 @@ function DetailModule() {
     <div className="workbench">
       <section className="module-card controls">
         <div className="module-title"><h2>详情页</h2></div>
-        <WorkflowHintBanner moduleId="detail" />
         <div className="process-strip" aria-label="业务流程">
           <span><b>01</b> 产品图</span>
           <span><b>02</b> 原项目预设</span>
@@ -3958,6 +3796,60 @@ function DetailModule() {
           <span><b>04</b> 入库</span>
         </div>
         <ImagePicker images={images} setImages={setImages} label="上传产品参考图" targetModule="详情页产品图" />
+        <LogoPicker logo={logo} setLogo={setLogo} />
+        <div className="size-chart-section">
+          <details>
+            <summary>尺码表</summary>
+            <div className="size-chart-content">
+              <div className="size-chart-wrapper">
+                <table className="size-chart-table">
+                  <thead>
+                    <tr>
+                      {sizeColumns.map(col => (
+                        <th key={col.id}>
+                          {col.label}
+                          <button type="button" onClick={() => removeSizeColumn(col.id)} className="size-chart-remove-column">
+                            <X size={12} />
+                          </button>
+                        </th>
+                      ))}
+                      <th className="size-chart-action-head">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sizeRows.map(row => (
+                      <tr key={row.id}>
+                        {sizeColumns.map(col => (
+                          <td key={col.id}>
+                            <input
+                              type="text"
+                              value={row.values[col.id] || ''}
+                              onChange={(e) => handleSizeCellChange(row.id, col.id, e.target.value)}
+                              placeholder="-"
+                            />
+                          </td>
+                        ))}
+                        <td>
+                          <button type="button" onClick={() => removeSizeRow(row.id)} className="size-chart-remove-row">
+                            <X size={12} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="size-chart-actions">
+                <button type="button" onClick={addSizeColumn} className="btn">
+                  <Plus size={14} /> 新增列
+                </button>
+                <button type="button" onClick={addSizeRow} className="btn">
+                  <Plus size={14} /> 新增行
+                </button>
+              </div>
+            </div>
+          </details>
+        </div>
         <div className="field">
           <span>详情页长图模板（可选）</span>
           <ImagePicker images={templateImages} setImages={setTemplateImages} max={1} label="上传详情页长图" targetModule="详情页长图模板" />
@@ -3974,6 +3866,11 @@ function DetailModule() {
             setScreenNumber('1');
           }}
         />
+        <div className="field">
+          <button type="button" onClick={analyzeProductPlan} className="btn primary">
+            <Sparkles size={14} /> AI 分析产品方案
+          </button>
+        </div>
         <pre className="status-box">
           {[
             `整体风格：${selectedPreset.overallStyle}`,
@@ -4108,41 +4005,30 @@ function DetailModule() {
             </div>
           </div>
         )}
-        <OperationStatusPanel
-          busy={state.busy}
-          error={state.error}
-          message={state.message}
-          busyTitle="正在生成详情页"
-          successTitle="详情页已完成"
-          progressSteps={['分析商品图', '生成详情页文案', '输出详情页画面', '保存到资产库']}
-          idleText="选择详情页模板、上传商品图并填写卖点后，可生成生产说明、单屏详情图或批量详情页。"
-        />
+        {state.error && <div className="alert error">{state.error}</div>}
+        {state.message && <div className="alert ok">{state.message}</div>}
+        <details className="prompt-details">
+          <summary>查看当前详情页指令</summary>
+          <PromptPreview prompt={prompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows)} />
+        </details>
       </section>
-      <TextOutputPanel
-        title="详情页输出"
-        text={resultText}
-        emptyTitle="还没有详情页说明"
-        emptyText="生成详情页生产说明或详情页图片后，说明文本会显示在这里，图片会进入右侧资产库。"
-        filename={`detail_brief_${selectedPreset.id}_${Date.now()}.txt`}
-        prompt={prompt}
-        promptLabel="查看当前详情页指令"
-      />
+      <WorkbenchResultArea moduleName="详情页" busy={state.busy} message={state.message} liveText={resultText} />
     </div>
   );
 }
 
 function CopywritingModule() {
   const settings = useAppStore((state) => state.settings);
-  const activeWorkflowHint = useAppStore((state) => state.activeWorkflowHint);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [task, setTask] = React.useState('product_analysis');
   const [platform, setPlatform] = React.useState('淘宝/天猫/小红书');
   const [tone, setTone] = React.useState('专业、准确、有转化力');
   const [customPrompt, setCustomPrompt] = React.useState('');
   const [resultText, setResultText] = React.useState('');
-  const prompt = withWorkflowHint(buildCopywritingPrompt({ task, platform, tone, customPrompt }), 'copywriting', activeWorkflowHint);
+  const prompt = buildCopywritingPrompt({ task, platform, tone, customPrompt });
 
   const generate = async () => {
     const endpoint = settings.vision;
@@ -4153,19 +4039,21 @@ function CopywritingModule() {
     state.setBusy(true);
     state.setError('');
     state.setMessage('正在分析商品图并生成文案...');
+    const finalPrompt = prompt + buildReferenceImageContext(images) + buildLogoContext(logo);
+    const referenceImages = [...images.map((img) => img.dataUrl)];
+    if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
     const res = await window.cloudatlas.analyzeImage({
       ...endpointPayload(endpoint),
-      prompt,
-      referenceImages: images.map((img) => img.dataUrl),
-      images: images.map((img) => img.dataUrl),
+      prompt: finalPrompt,
+      referenceImages,
+      images: referenceImages,
       temperature: 0.35
     });
     state.setBusy(false);
     if (!res.success || !res.text?.trim()) return state.setError(res.error || '文案生成失败，接口没有返回文本');
     setResultText(res.text);
     const label = copywritingTasks.find((item) => item.id === task)?.label || '视觉文案';
-    const item = addGalleryItem({ type: 'text', moduleName: label, filename: `copywriting_${task}_${Date.now()}.txt`, text: res.text, prompt });
-    markWorkflowStepReady('copywriting', item.id);
+    addGalleryItem({ type: 'text', moduleName: label, filename: `copywriting_${task}_${Date.now()}.txt`, text: res.text, prompt: finalPrompt });
     state.setMessage(`${label}已生成，并进入右侧资产库`);
   };
 
@@ -4173,7 +4061,6 @@ function CopywritingModule() {
     <div className="workbench">
       <section className="module-card controls">
         <div className="module-title"><h2>视觉文案</h2></div>
-        <WorkflowHintBanner moduleId="copywriting" />
         <div className="process-strip" aria-label="业务流程">
           <span><b>01</b> 商品图</span>
           <span><b>02</b> 分析</span>
@@ -4181,6 +4068,7 @@ function CopywritingModule() {
           <span><b>04</b> 入库</span>
         </div>
         <ImagePicker images={images} setImages={setImages} targetModule="文案" />
+        <LogoPicker logo={logo} setLogo={setLogo} />
         <SelectField label="文案任务" value={task} options={copywritingTasks} onChange={setTask} />
         <Field label="适用平台"><input value={platform} onChange={(e) => setPlatform(e.target.value)} /></Field>
         <Field label="表达风格"><input value={tone} onChange={(e) => setTone(e.target.value)} /></Field>
@@ -4193,25 +4081,14 @@ function CopywritingModule() {
             <Save size={17} /> 保存文本
           </button>
         </div>
-        <OperationStatusPanel
-          busy={state.busy}
-          error={state.error}
-          message={state.message}
-          busyTitle="正在生成文案"
-          successTitle="文案已完成"
-          progressSteps={['读取商品图', '提炼核心卖点', '匹配平台语气', '保存文案资产']}
-          idleText="上传商品图并选择文案任务后，点击生成文案。结果会显示在右侧文本区，并进入本地资产库。"
-        />
+        {state.error && <div className="alert error">{state.error}</div>}
+        {state.message && <div className="alert ok">{state.message}</div>}
+        <details className="prompt-details">
+          <summary>查看当前分析指令</summary>
+          <PromptPreview prompt={prompt + buildReferenceImageContext(images) + buildLogoContext(logo)} />
+        </details>
       </section>
-      <TextOutputPanel
-        title="文案结果"
-        text={resultText}
-        emptyTitle="还没有文案结果"
-        emptyText="上传商品图并点击生成后，标题、卖点、详情页文案或短视频脚本会显示在这里。"
-        filename={`copywriting_${Date.now()}.txt`}
-        prompt={prompt}
-        promptLabel="查看当前分析指令"
-      />
+      <WorkbenchResultArea moduleName="服装文案" busy={state.busy} message={state.message} liveText={resultText} />
     </div>
   );
 }
@@ -4233,6 +4110,7 @@ function TextBusinessModule(props: {
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [task, setTask] = React.useState(props.defaultTask);
   const [values, setValues] = React.useState<Record<string, string>>(props.defaultValues);
   const [resultText, setResultText] = React.useState('');
@@ -4243,6 +4121,7 @@ function TextBusinessModule(props: {
     settings,
     state,
     images,
+    logo,
     prompt,
     moduleName: props.moduleName,
     filenamePrefix: props.filenamePrefix,
@@ -4260,6 +4139,7 @@ function TextBusinessModule(props: {
           {props.processSteps.map((step, index) => <span key={step}><b>{String(index + 1).padStart(2, '0')}</b> {step}</span>)}
         </div>
         <ImagePicker images={images} setImages={setImages} targetModule="内容设计" />
+        <LogoPicker logo={logo} setLogo={setLogo} />
         <SelectField label={props.taskLabel} value={task} options={props.tasks} onChange={setTask} />
         {props.fields.map((field) => (
           <Field key={field.key} label={field.label}>
@@ -4276,25 +4156,14 @@ function TextBusinessModule(props: {
             <Save size={17} /> 保存文本
           </button>
         </div>
-        <OperationStatusPanel
-          busy={state.busy}
-          error={state.error}
-          message={state.message}
-          busyTitle={`正在生成${props.moduleName}`}
-          successTitle={`${props.moduleName}已完成`}
-          progressSteps={['读取商品素材', '拆解任务要求', '生成图文方案', '保存本地资产']}
-          idleText="填写商品信息和任务类型后，点击生成方案。结果会显示在右侧文本区，并自动保存到本地资产库。"
-        />
+        {state.error && <div className="alert error">{state.error}</div>}
+        {state.message && <div className="alert ok">{state.message}</div>}
+        <details className="prompt-details">
+          <summary>查看当前业务指令</summary>
+          <PromptPreview prompt={prompt + buildReferenceImageContext(images) + buildLogoContext(logo)} />
+        </details>
       </section>
-      <TextOutputPanel
-        title={`${props.moduleName}结果`}
-        text={resultText}
-        emptyTitle="还没有生成结果"
-        emptyText="填写任务信息并点击生成方案后，结果会显示在这里，同时进入右侧本地资产库。"
-        filename={`${props.filenamePrefix}_${Date.now()}.txt`}
-        prompt={prompt}
-        promptLabel="查看当前业务指令"
-      />
+      <WorkbenchResultArea moduleName={props.moduleName} busy={state.busy} message={state.message} liveText={resultText} />
     </div>
   );
 }
@@ -4337,6 +4206,7 @@ function PlanningBrainModule() {
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [task, setTask] = React.useState('campaign_plan');
   const [brandPositioning, setBrandPositioning] = React.useState('中端服装品牌/电商店铺');
   const [season, setSeason] = React.useState('当前上新周期');
@@ -4360,6 +4230,7 @@ function PlanningBrainModule() {
     settings,
     state,
     images,
+    logo,
     prompt: textPrompt,
     moduleName: '企划大脑',
     filenamePrefix: 'planning_brain',
@@ -4383,12 +4254,14 @@ function PlanningBrainModule() {
       const pageIndex = indexes[index];
       const screen = selectedPreset.screens[pageIndex] || selectedPreset.screens[0];
       const pagePrompt = buildPlanningPresetSlidePrompt({ presetId, screenIndex: pageIndex, ...baseArgs });
-      const finalPrompt = withImageConstraints(pagePrompt, settings);
+      const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo), settings);
       state.setMessage(`正在生成企划页 ${index + 1}/${indexes.length}：${screen.label}`);
+      const referenceImages = [...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
       const res = await window.cloudatlas.generateImage({
         ...endpointPayload(endpoint),
         prompt: finalPrompt,
-        referenceImages: images.map((img) => img.dataUrl),
+        referenceImages,
         aspectRatio: '16:9',
         size: ratioToSize('16:9', settings.imageResolution),
         resolution: settings.imageResolution,
@@ -4422,6 +4295,7 @@ function PlanningBrainModule() {
           <span><b>04</b> 入库</span>
         </div>
         <ImagePicker images={images} setImages={setImages} targetModule="企划大脑" />
+        <LogoPicker logo={logo} setLogo={setLogo} />
         <SelectField label="企划任务" value={task} options={planningTasks} onChange={setTask} />
         <SelectField
           label="本地企划预设"
@@ -4466,25 +4340,14 @@ function PlanningBrainModule() {
             <Save size={17} /> 保存文本
           </button>
         </div>
-        <OperationStatusPanel
-          busy={state.busy}
-          error={state.error}
-          message={state.message}
-          busyTitle="正在生成企划"
-          successTitle="企划已完成"
-          progressSteps={['读取参考素材', '套用企划预设', '生成页面内容', '保存企划资产']}
-          idleText="选择企划页并填写业务背景后，可生成企划说明或批量生成企划页图片。"
-        />
+        {state.error && <div className="alert error">{state.error}</div>}
+        {state.message && <div className="alert ok">{state.message}</div>}
+        <details className="prompt-details">
+          <summary>查看当前企划指令</summary>
+          <PromptPreview prompt={prompt + buildReferenceImageContext(images) + buildLogoContext(logo)} />
+        </details>
       </section>
-      <TextOutputPanel
-        title="企划输出"
-        text={resultText}
-        emptyTitle="还没有企划输出"
-        emptyText="生成企划说明或企划页图片后，说明文本会显示在这里，图片会进入右侧资产库。"
-        filename={`planning_brain_${Date.now()}.txt`}
-        prompt={prompt}
-        promptLabel="查看当前企划指令"
-      />
+      <WorkbenchResultArea moduleName="企划大脑" busy={state.busy} message={state.message} liveText={resultText} />
     </div>
   );
 }
@@ -4518,7 +4381,6 @@ function ThinkingBrainModule() {
 
 function WorkspaceModule() {
   const gallery = useAppStore((state) => state.gallery);
-  const settings = useAppStore((state) => state.settings);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const skuProfiles = useAppStore((state) => state.skuProfiles);
   const addSkuProfile = useAppStore((state) => state.addSkuProfile);
@@ -4567,9 +4429,6 @@ function WorkspaceModule() {
   const [note, setNote] = React.useState('');
   const [linkedAssetId, setLinkedAssetId] = React.useState('');
   const [taskQuery, setTaskQuery] = React.useState('');
-  const [qaQuery, setQaQuery] = React.useState('');
-  const [qaFilter, setQaFilter] = React.useState<'all' | 'risk' | 'todo' | 'pixel' | 'note'>('risk');
-  const [qaPreviewAsset, setQaPreviewAsset] = React.useState<GalleryItem | null>(null);
   const sourceModules = React.useMemo(() => {
     const values = Array.from(new Set(gallery.map((item) => item.moduleName).filter(Boolean)));
     return values.length ? values : ['平铺摄影', '室内实拍', '室外拍摄', '详情页', '短视频', '海报'];
@@ -4706,88 +4565,6 @@ function WorkspaceModule() {
       openIssues: assetMetaGaps + skuGaps + taskGaps + channelGaps
     };
   }, [gallery, skuProfiles, productionTasks, channelPlans]);
-  const assetQualityRows = React.useMemo<AssetQualityAuditRow[]>(() => {
-    return gallery
-      .map((item) => {
-        const checks = buildBabyAssetQualityChecks(item, settings);
-        const okCount = checks.filter((check) => check.level === 'ok').length;
-        const riskCount = checks.filter((check) => check.level === 'bad').length;
-        const warnCount = checks.filter((check) => check.level === 'warn').length;
-        const pixelLevel = checks.find((check) => check.label === '实际像素')?.level || 'warn';
-        return {
-          item,
-          checks,
-          score: checks.length ? Math.round((okCount / checks.length) * 100) : 0,
-          riskCount,
-          warnCount,
-          issueCount: riskCount + warnCount,
-          pixelLevel
-        };
-      })
-      .sort((a, b) => b.issueCount - a.issueCount || b.item.createdAt - a.item.createdAt);
-  }, [gallery, settings]);
-  const visibleAssetQualityRows = React.useMemo(() => {
-    const keyword = qaQuery.trim().toLowerCase();
-    return assetQualityRows.filter((row) => {
-      const noteCheck = row.checks.find((check) => check.label === '复核记录');
-      const searchable = [
-        row.item.filename,
-        row.item.moduleName,
-        row.item.prompt,
-        row.item.note,
-        row.item.tags?.join(' '),
-        row.checks.map((check) => `${check.label}${check.detail}`).join(' ')
-      ].filter(Boolean).join('\n').toLowerCase();
-      const matchesKeyword = !keyword || searchable.includes(keyword);
-      const matchesFilter =
-        qaFilter === 'all' ||
-        (qaFilter === 'risk' && row.riskCount > 0) ||
-        (qaFilter === 'todo' && row.warnCount > 0) ||
-        (qaFilter === 'pixel' && row.pixelLevel !== 'ok') ||
-        (qaFilter === 'note' && noteCheck?.level !== 'ok');
-      return matchesKeyword && matchesFilter;
-    });
-  }, [assetQualityRows, qaFilter, qaQuery]);
-  const assetQualityStats = React.useMemo(() => {
-    return {
-      total: assetQualityRows.length,
-      risk: assetQualityRows.filter((row) => row.riskCount > 0).length,
-      todo: assetQualityRows.filter((row) => row.warnCount > 0).length,
-      pixel: assetQualityRows.filter((row) => row.pixelLevel !== 'ok').length,
-      pass: assetQualityRows.filter((row) => row.issueCount === 0).length
-    };
-  }, [assetQualityRows]);
-  const assetQualityScope = [
-    qaFilter === 'all' ? '全部素材' : qaFilter === 'risk' ? '只看风险' : qaFilter === 'todo' ? '待补信息' : qaFilter === 'pixel' ? '像素不达标' : '缺复核备注',
-    qaQuery.trim() ? `搜索：${qaQuery.trim()}` : ''
-  ].filter(Boolean).join(' / ');
-  const exportAssetQualityReport = () => {
-    saveTextContent(
-      buildBabyAssetQualityReport(visibleAssetQualityRows, assetQualityScope || '当前筛选结果'),
-      `asset_quality_audit_${Date.now()}.txt`
-    );
-  };
-  const createRepairTaskFromAsset = (row: AssetQualityAuditRow) => {
-    const issues = row.checks
-      .filter((check) => check.level !== 'ok')
-      .map((check) => `- ${check.label}：${check.detail}`)
-      .join('\n') || '- 人工抽检：复核颜色、版型、清晰度和宝宝服饰安全表达。';
-    addProductionTask({
-      title: `返修：${row.item.filename}`,
-      moduleName: '生成结果质检',
-      owner: '',
-      dueDate: '',
-      note: `质检得分：${row.score}分\n风险/待补：${row.riskCount}/${row.warnCount}\n${issues}`,
-      linkedAssetId: row.item.id,
-      status: 'todo'
-    });
-  };
-  const createVisibleRepairTasks = () => {
-    visibleAssetQualityRows
-      .filter((row) => row.issueCount > 0)
-      .slice(0, 40)
-      .forEach((row) => createRepairTaskFromAsset(row));
-  };
   const addTask = () => {
     const cleanTitle = title.trim();
     if (!cleanTitle) return;
@@ -4976,114 +4753,6 @@ function WorkspaceModule() {
           </div>
         </div>
       </section>
-      <section className="module-card asset-qa-board">
-        <div className="panel-header">
-          <div>
-            <span className="eyebrow">生成结果质检</span>
-            <strong>宝宝服饰成品复核</strong>
-            <p className="section-note">按像素、宝宝服饰语境、颜色版型、关键细节、安全卖点和复核备注检查资产库结果，优先找出需要重生或返修的图片。</p>
-          </div>
-          <div className="production-actions">
-            <button className="btn" type="button" disabled={visibleAssetQualityRows.length === 0} onClick={exportAssetQualityReport}>
-              <ClipboardList size={16} /> 导出质检报告
-            </button>
-            <button className="btn primary" type="button" disabled={!visibleAssetQualityRows.some((row) => row.issueCount > 0)} onClick={createVisibleRepairTasks}>
-              <Sparkles size={16} /> 生成返修任务
-            </button>
-          </div>
-        </div>
-        <div className="asset-qa-summary">
-          <span><b>{assetQualityStats.total}</b>全部素材</span>
-          <span><b>{assetQualityStats.risk}</b>风险</span>
-          <span><b>{assetQualityStats.todo}</b>待补</span>
-          <span><b>{assetQualityStats.pixel}</b>像素待查</span>
-          <span><b>{assetQualityStats.pass}</b>通过</span>
-        </div>
-        <div className="asset-qa-controls">
-          <input value={qaQuery} onChange={(event) => setQaQuery(event.target.value)} placeholder="搜索文件名、模块、标签、提示词或复核备注" />
-          <div className="asset-qa-filter-row">
-            {([
-              { value: 'all' as const, label: '全部' },
-              { value: 'risk' as const, label: '只看风险' },
-              { value: 'todo' as const, label: '待补信息' },
-              { value: 'pixel' as const, label: '像素不达标' },
-              { value: 'note' as const, label: '缺复核备注' }
-            ]).map((option) => (
-              <button
-                className={`asset-filter ${qaFilter === option.value ? 'active' : ''}`}
-                type="button"
-                key={option.value}
-                onClick={() => setQaFilter(option.value)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {assetQualityRows.length === 0 ? (
-          <div className="empty empty-assets asset-qa-empty">
-            <b>还没有可质检的生成结果</b>
-            <span>先在平铺摄影、宝宝场景图、详情页或短视频模块生成素材，结果会自动进入本地资产库并出现在这里。</span>
-          </div>
-        ) : visibleAssetQualityRows.length === 0 ? (
-          <div className="empty empty-assets asset-qa-empty">
-            <b>当前筛选下没有问题素材</b>
-            <span>可以切换到“全部”继续抽检，或者更换搜索词查看其它成品。</span>
-          </div>
-        ) : (
-          <div className="asset-qa-grid">
-            {visibleAssetQualityRows.map((row) => {
-              const item = row.item;
-              const state = row.riskCount > 0 ? 'bad' : row.warnCount > 0 ? 'warn' : 'ok';
-              return (
-                <article className={`asset-qa-card ${state}`} key={item.id}>
-                  <button className="asset-qa-thumb" type="button" onClick={() => setQaPreviewAsset(item)} title="查看大图和完整信息">
-                    {item.type === 'image' && item.dataUrl ? (
-                      <img src={item.dataUrl} alt={item.filename} />
-                    ) : item.type === 'video' && item.dataUrl ? (
-                      <video src={item.dataUrl} muted playsInline />
-                    ) : (
-                      <pre>{item.text || item.filename}</pre>
-                    )}
-                    <span className={`asset-qa-score ${state}`}>{row.score}分</span>
-                  </button>
-                  <div className="asset-qa-card-body">
-                    <div className="asset-qa-card-head">
-                      <strong>{item.filename}</strong>
-                      <span>{item.moduleName || '未记录模块'}</span>
-                    </div>
-                    <p>{resolutionStatus(item)} · {formatFileSize(estimateDataUrlBytes(item.dataUrl))}</p>
-                    <div className="asset-qa-mini-checks">
-                      {row.checks.map((check) => (
-                        <span className={check.level} key={check.label}>
-                          {check.level === 'ok' ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />}
-                          {check.label}：{qualityLevelText(check.level)}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="asset-qa-actions">
-                      <button className="asset-action-btn" type="button" onClick={() => setQaPreviewAsset(item)}>
-                        查看大图
-                      </button>
-                      <button className="asset-action-btn" type="button" disabled={row.issueCount === 0} onClick={() => createRepairTaskFromAsset(row)}>
-                        返修任务
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-      {qaPreviewAsset && (
-        <AssetPreviewModal
-          item={qaPreviewAsset}
-          items={visibleAssetQualityRows.map((row) => row.item)}
-          onSelect={setQaPreviewAsset}
-          onClose={() => setQaPreviewAsset(null)}
-        />
-      )}
       <section className="module-card launch-wave-board">
         <div className="panel-header">
           <div>
@@ -5504,16 +5173,12 @@ const commerceFeatureOptions: Array<{ id: CommerceFeatureId; version: string; la
   { id: 'calendar', version: '1.0.9', label: '渠道发布日历', desc: '小红书/抖音/私域/直播发布节奏视图' }
 ];
 
-function CommerceRoadmapModule(props: { onSelectModule?: (moduleId: ModuleId) => void }) {
+function CommerceRoadmapModule() {
   const gallery = useAppStore((state) => state.gallery);
-  const settings = useAppStore((state) => state.settings);
   const skuProfiles = useAppStore((state) => state.skuProfiles);
   const channelPlans = useAppStore((state) => state.channelPlans);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const addProductionTask = useAppStore((state) => state.addProductionTask);
-  const productionTasks = useAppStore((state) => state.productionTasks);
-  const updateProductionTask = useAppStore((state) => state.updateProductionTask);
-  const setActiveWorkflowHint = useAppStore((state) => state.setActiveWorkflowHint);
   const addChannelPlan = useAppStore((state) => state.addChannelPlan);
   const [featureId, setFeatureId] = React.useState<CommerceFeatureId>('baby');
   const [images, setImages] = React.useState<UploadedImage[]>([]);
@@ -5561,25 +5226,6 @@ function CommerceRoadmapModule(props: { onSelectModule?: (moduleId: ModuleId) =>
   const relatedChannels = selectedSku
     ? channelPlans.filter((plan) => channelPlanBelongsToSku(plan, selectedSku)).map((plan) => `${plan.channel}-${plan.contentType}`)
     : [];
-  const skuLabelForTasks = effectiveSku || effectiveName || '';
-  const babyFlowTasks = productionTasks.filter((task) => (
-    babyFlowStepKeywords.some((keyword) => task.title.includes(keyword) || task.note?.includes(keyword)) &&
-    (!skuLabelForTasks || task.title.includes(skuLabelForTasks) || task.note?.includes(skuLabelForTasks))
-  ));
-  const babyQualityChecks = buildBabyQualityChecks({
-    settings,
-    gallery: linkedAssets,
-    referenceCount: images.length + linkedAssets.length,
-    sku: effectiveSku,
-    productName: effectiveName,
-    category: babyClothingCategories.find((item) => item.id === categoryId)?.label || effectiveCategory,
-    fabric: effectiveFabric,
-    colors: effectiveColors,
-    sizes: effectiveSizes,
-    sellingPoints: effectiveSellingPoints,
-    note: effectiveNote,
-    ratio: '1:1'
-  });
 
   const buildCurrentText = () => {
     if (featureId === 'baby') {
@@ -5733,149 +5379,6 @@ function CommerceRoadmapModule(props: { onSelectModule?: (moduleId: ModuleId) =>
     }
   };
 
-  const runBabyOneClickFlow = () => {
-    const text = buildCurrentText();
-    const skuLabel = effectiveSku || effectiveName || '未命名宝宝服饰';
-    const category = babyClothingCategories.find((item) => item.id === categoryId)?.label || effectiveCategory || '婴幼儿服装';
-    const ageLabel = babyAgeSizePresets.find((item) => item.id === ageRange)?.label || ageRange;
-    const sceneLabel = babyScenePromptOptions.find((item) => item.id === babyScene)?.label || babyScene;
-    const qualitySummary = babyQualityChecks.map((item) => `${item.label}：${qualityLevelText(item.level)} - ${item.detail}`).join('\n');
-    const flowText = [
-      text,
-      '',
-      '---',
-      '',
-      '# 一键生产流',
-      `商品：${skuLabel}`,
-      `品类：${category}`,
-      `月龄：${ageLabel}`,
-      `场景：${sceneLabel}`,
-      `目标像素：${pixelTargetSummary(settings, '1:1')}`,
-      '',
-      '## 本地质检',
-      qualitySummary,
-      '',
-      '## 执行顺序',
-      '1. 平铺白底主图：锁定颜色、图案、版型、扣件数量。',
-      '2. 场景主图：宝宝房/亲子/爬行垫，主体清楚，背景干净。',
-      '3. 细节图：领口、袖口、裆部暗扣、面料纹理、刺绣/印花。',
-      '4. 详情页：面料安全、柔软亲肤、穿脱便利、尺码建议、洗护说明。',
-      '5. 上架资料：标题、属性、卖点、客服话术、渠道文案。',
-      '6. 交付检查：像素、色差、版型、图案、安全表达、命名归档。'
-    ].join('\n');
-    setResultText(flowText);
-    addGalleryItem({
-      type: 'text',
-      moduleName: '宝宝服饰一键生产流',
-      filename: `baby_one_click_flow_${Date.now()}.txt`,
-      text: flowText,
-      prompt: selectedFeature.desc,
-      tags: ['宝宝服饰', '一键生产流', category, ageLabel, effectiveSku].filter((tag): tag is string => Boolean(tag)),
-      note: `目标像素：${pixelTargetSummary(settings, '1:1')}`
-    });
-    [
-      { title: `${skuLabel} 平铺白底主图`, moduleName: '平铺主图', note: '锁定颜色、图案、版型、扣件数量；优先生成1:1白底/浅背景主图。' },
-      { title: `${skuLabel} 宝宝场景图`, moduleName: '场景图', note: `场景：${sceneLabel}；避免复杂道具，保持商品轮廓清楚。` },
-      { title: `${skuLabel} 细节镜头`, moduleName: '平铺主图', note: '领口、袖口、裆部暗扣、面料纹理、刺绣/印花、腰头弹力。' },
-      { title: `${skuLabel} 详情页区块`, moduleName: '详情页', note: '面料安全、柔软亲肤、穿脱便利、尺码建议、洗护说明、售后说明。' },
-      { title: `${skuLabel} 平台上架文案`, moduleName: '上架文案', note: '淘宝/天猫/小红书/抖音标题、属性、卖点、客服话术。' },
-      { title: `${skuLabel} 生成结果质检`, moduleName: '交付检查', note: qualitySummary }
-    ].forEach((task) => addProductionTask({
-      ...task,
-      owner: '',
-      dueDate: '',
-      status: 'todo',
-      linkedAssetId: selectedSku?.coverAssetId
-    }));
-  };
-  const enterBabyFlowStep = (step: string, task?: ProductionTask) => {
-    const targetModule = babyFlowStepTargets[step];
-    const category = babyClothingCategories.find((item) => item.id === categoryId)?.label || effectiveCategory || '婴幼儿服装';
-    const ageLabel = babyAgeSizePresets.find((item) => item.id === ageRange)?.label || ageRange;
-    const sceneLabel = babyScenePromptOptions.find((item) => item.id === babyScene)?.label || babyScene;
-    setActiveWorkflowHint({
-      targetModule,
-      title: step,
-      source: '宝宝服饰一键生产流',
-      taskId: task?.id,
-      detail: [
-        `商品：${effectiveSku || effectiveName || '未命名宝宝服饰'}`,
-        `品类：${category}`,
-        `月龄：${ageLabel}`,
-        `场景：${sceneLabel}`,
-        task?.note ? `任务：${task.note}` : '',
-        `目标像素：${pixelTargetSummary(settings, targetModule === 'detail' ? '3:4' : '1:1')}`
-      ].filter(Boolean).join('；')
-    });
-    if (task?.status === 'todo') {
-      updateProductionTask(task.id, { status: 'doing' });
-    }
-  };
-  const saveBabyFlowDeliveryReport = () => {
-    const assetById = new Map(gallery.map((item) => [item.id, item]));
-    const rows = babyFlowStepKeywords.map((step, index) => {
-      const task = babyFlowTasks.find((item) => item.title.includes(step) || item.note?.includes(step));
-      const asset = task?.linkedAssetId ? assetById.get(task.linkedAssetId) : null;
-      return [
-        `${index + 1}. ${step}`,
-        `状态：${task ? productionStatusLabels[task.status] : '未创建'}`,
-        `产出：${asset ? `${asset.filename} / ${asset.moduleName}` : '缺少产出'}`,
-        `建议：${task ? (asset ? '进入复核，检查颜色、版型、像素和平台适配。' : '进入对应模块生成素材并绑定产出。') : '先点击一键生产流创建任务。'}`
-      ].join('\n');
-    });
-    const report = [
-      '# 宝宝服饰一键生产流交付检查',
-      `商品：${effectiveSku || effectiveName || '未命名宝宝服饰'}`,
-      `品类：${babyClothingCategories.find((item) => item.id === categoryId)?.label || effectiveCategory || '婴幼儿服装'}`,
-      `生成时间：${new Date().toLocaleString()}`,
-      '',
-      '## 质检摘要',
-      babyQualityChecks.map((item) => `- ${item.label}：${qualityLevelText(item.level)}｜${item.detail}`).join('\n'),
-      '',
-      '## 队列交付状态',
-      rows.join('\n\n')
-    ].join('\n');
-    setResultText(report);
-    const item = addGalleryItem({
-      type: 'text',
-      moduleName: '宝宝服饰交付检查',
-      filename: `baby_flow_delivery_check_${Date.now()}.txt`,
-      text: report,
-      prompt: '宝宝服饰一键生产流交付检查',
-      tags: ['宝宝服饰', '交付检查', effectiveSku, effectiveCategory].filter((tag): tag is string => Boolean(tag)),
-      note: '本地生产流交付缺口报告'
-    });
-    saveTextContent(report, item.filename);
-  };
-  const exportBabyFlowAssetPack = async () => {
-    const assetById = new Map(gallery.map((item) => [item.id, item]));
-    const items = babyFlowTasks
-      .map((task) => task.linkedAssetId ? assetById.get(task.linkedAssetId) : null)
-      .filter((item): item is GalleryItem => Boolean(item));
-    if (items.length === 0) return;
-    const scope = `${effectiveSku || effectiveName || '宝宝服饰'} 一键生产流产出包`;
-    const manifest = [
-      buildAssetDeliveryManifest(items, scope),
-      '',
-      '## 队列状态',
-      babyFlowStepKeywords.map((step, index) => {
-        const task = babyFlowTasks.find((item) => item.title.includes(step) || item.note?.includes(step));
-        const asset = task?.linkedAssetId ? assetById.get(task.linkedAssetId) : null;
-        return `${index + 1}. ${step}｜${task ? productionStatusLabels[task.status] : '未创建'}｜${asset?.filename || '缺少产出'}`;
-      }).join('\n')
-    ].join('\n');
-    await window.cloudatlas.exportAssetPack({
-      items,
-      manifest,
-      folderName: `mengyi_baby_flow_pack_${Date.now()}`
-    });
-  };
-  const approveReadyBabyFlowTasks = () => {
-    babyFlowTasks
-      .filter((task) => task.status === 'review' && Boolean(task.linkedAssetId))
-      .forEach((task) => updateProductionTask(task.id, { status: 'done' }));
-  };
-
   return (
     <div className="commerce-layout">
       <section className="module-card commerce-board">
@@ -5889,11 +5392,6 @@ function CommerceRoadmapModule(props: { onSelectModule?: (moduleId: ModuleId) =>
             <button className="btn primary" type="button" onClick={generateBusinessText}>
               <Wand2 size={16} /> 生成资料
             </button>
-            {featureId === 'baby' && (
-              <button className="btn primary" type="button" onClick={runBabyOneClickFlow}>
-                <PackageCheck size={16} /> 一键生产流
-              </button>
-            )}
             <button className="btn" type="button" disabled={!resultText} onClick={() => saveTextContent(resultText, `commerce_${featureId}_${Date.now()}.txt`)}>
               <Save size={16} /> 保存文本
             </button>
@@ -5965,14 +5463,7 @@ function CommerceRoadmapModule(props: { onSelectModule?: (moduleId: ModuleId) =>
               <span><b>{skuProfiles.length}</b>SKU档案</span>
               <span><b>{channelPlans.length}</b>渠道计划</span>
             </div>
-            <TextOutputPanel
-              title="资料输出"
-              text={resultText}
-              emptyTitle="还没有生成资料"
-              emptyText="点击生成资料后，业务资料会显示在这里，并自动保存到右侧本地资产库。"
-              filename={`${selectedFeature.id}_${Date.now()}.txt`}
-              embedded
-            />
+            <textarea className="prompt-preview text-output" value={resultText} readOnly placeholder="点击“生成资料”后，业务资料会显示在这里，并自动保存到右侧本地资产库。" />
             <pre className="status-box">
               {[
                 `当前功能：${selectedFeature.version} ${selectedFeature.label}`,
@@ -5981,20 +5472,6 @@ function CommerceRoadmapModule(props: { onSelectModule?: (moduleId: ModuleId) =>
                 `说明：此模块用于整理本地业务资料，输出可复制、可保存、可交付的生产内容。`
               ].join('\n')}
             </pre>
-            {featureId === 'baby' && <BabyQualityPanel title="宝宝服饰资料完整度" checks={babyQualityChecks} compact />}
-            {featureId === 'baby' && (
-              <BabyFlowQueuePanel
-                tasks={babyFlowTasks}
-                gallery={gallery}
-                updateTask={updateProductionTask}
-                createFlow={runBabyOneClickFlow}
-                saveReport={saveBabyFlowDeliveryReport}
-                exportPack={exportBabyFlowAssetPack}
-                approveReady={approveReadyBabyFlowTasks}
-                onSelectModule={props.onSelectModule}
-                onEnterStep={enterBabyFlowStep}
-              />
-            )}
           </div>
         </div>
       </section>
@@ -6008,6 +5485,7 @@ function VideoModule() {
   const state = useGenerateState();
   const defaultVideoCase = videoMasterCases[0];
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [caseId, setCaseId] = React.useState(defaultVideoCase.id);
   const [mode, setMode] = React.useState(defaultVideoCase.mode);
   const [ratio, setRatio] = React.useState<Ratio>(defaultVideoCase.ratio);
@@ -6072,11 +5550,13 @@ function VideoModule() {
     setStoryboardFrames([]);
     setSelectedFrameId('');
     try {
-      const finalPrompt = withImageConstraints(prompt, settings);
+      const finalPrompt = withImageConstraints(prompt + buildReferenceImageContext(images) + buildLogoContext(logo), settings);
+      const referenceImages = [...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
       const res = await window.cloudatlas.generateImage({
         ...endpointPayload(endpoint),
         prompt: finalPrompt,
-        referenceImages: images.map((img) => img.dataUrl),
+        referenceImages,
         aspectRatio: ratio,
         size: ratioToSize(ratio, settings.imageResolution),
         resolution: settings.imageResolution,
@@ -6084,30 +5564,7 @@ function VideoModule() {
       });
       if (!res.success || !res.images?.[0]) throw new Error(res.error || '故事板生成失败');
       setStoryboardImage(res.images[0]);
-      const storyboardSize = await readImageSize(res.images[0]).catch(() => null);
-      const storyboardTargetSize = ratioToSize(ratio, settings.imageResolution);
-      addGalleryItem({
-        type: 'image',
-        moduleName: `视频大师故事板 / ${selectedCase.title}`,
-        filename: `storyboard_${selectedCase.id}_${Date.now()}.png`,
-        dataUrl: res.images[0],
-        prompt: finalPrompt,
-        note: buildBabyAssetReviewNote({
-          moduleId: 'video',
-          moduleName: `视频大师故事板 / ${selectedCase.title}`,
-          ratio,
-          targetSize: storyboardTargetSize,
-          width: storyboardSize?.width,
-          height: storyboardSize?.height,
-          settings,
-          prompt: finalPrompt
-        }),
-        tags: babyAssetTags('video', settings),
-        width: storyboardSize?.width,
-        height: storyboardSize?.height,
-        targetSize: storyboardTargetSize,
-        targetResolution: settings.imageResolution
-      });
+      addGalleryItem({ type: 'image', moduleName: `视频大师故事板 / ${selectedCase.title}`, filename: `storyboard_${selectedCase.id}_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt });
       state.setMessage('故事板完成，正在切割分镜...');
       const frames = await cutStoryboardIntoFrames(res.images[0], storyboardGrid, selectedCase.title, ratio);
       setStoryboardFrames(frames);
@@ -6162,11 +5619,13 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
     state.setError('');
     state.setMessage(`正在重绘第 ${selectedFrame.index} 个分镜...`);
     try {
-      const finalPrompt = withImageConstraints(redrawPrompt, settings);
+      const finalPrompt = withImageConstraints(redrawPrompt + buildReferenceImageContext(images) + buildLogoContext(logo), settings);
+      const referenceImages = [selectedFrame.dataUrl, ...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
       const res = await window.cloudatlas.generateImage({
         ...endpointPayload(endpoint),
         prompt: finalPrompt,
-        referenceImages: [selectedFrame.dataUrl, ...images.map((img) => img.dataUrl)],
+        referenceImages,
         aspectRatio: ratio,
         size: ratioToSize(ratio, settings.imageResolution),
         resolution: settings.imageResolution,
@@ -6174,30 +5633,7 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
       });
       if (!res.success || !res.images?.[0]) throw new Error(res.error || '分镜重绘失败');
       setStoryboardFrames((frames) => frames.map((frame) => frame.id === selectedFrame.id ? { ...frame, dataUrl: res.images[0], prompt: finalPrompt, redrawn: true } : frame));
-      const frameSize = await readImageSize(res.images[0]).catch(() => null);
-      const frameTargetSize = ratioToSize(ratio, settings.imageResolution);
-      addGalleryItem({
-        type: 'image',
-        moduleName: `视频分镜重绘 / ${selectedCase.title}`,
-        filename: `storyboard_frame_${selectedCase.id}_${selectedFrame.index}_${Date.now()}.png`,
-        dataUrl: res.images[0],
-        prompt: finalPrompt,
-        note: buildBabyAssetReviewNote({
-          moduleId: 'video',
-          moduleName: `视频分镜重绘 / ${selectedCase.title}`,
-          ratio,
-          targetSize: frameTargetSize,
-          width: frameSize?.width,
-          height: frameSize?.height,
-          settings,
-          prompt: finalPrompt
-        }),
-        tags: babyAssetTags('video', settings),
-        width: frameSize?.width,
-        height: frameSize?.height,
-        targetSize: frameTargetSize,
-        targetResolution: settings.imageResolution
-      });
+      addGalleryItem({ type: 'image', moduleName: `视频分镜重绘 / ${selectedCase.title}`, filename: `storyboard_frame_${selectedCase.id}_${selectedFrame.index}_${Date.now()}.png`, dataUrl: res.images[0], prompt: finalPrompt });
       state.setMessage(`第 ${selectedFrame.index} 个分镜已重绘，可继续生成视频`);
     } catch (error) {
       state.setError(error instanceof Error ? error.message : '分镜重绘失败');
@@ -6213,7 +5649,7 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
     const sourceFrame = sourceMode === 'frame' ? selectedFrame : null;
     const sourceImage = sourceFrame?.dataUrl || storyboardImage || images[0]?.dataUrl;
     if (!sourceImage) return state.setError(sourceMode === 'frame' ? '请先选择一个分镜' : '请先生成故事板，或上传一张故事板/产品参考图');
-    const submitPrompt = sourceFrame ? `${sourceFrame.prompt}\n\n${videoPrompt}` : (videoPrompt || storyboardVideoPrompt);
+    const submitPrompt = (sourceFrame ? `${sourceFrame.prompt}\n\n${videoPrompt}` : (videoPrompt || storyboardVideoPrompt)) + buildReferenceImageContext(images) + buildLogoContext(logo);
     const sourceLabel = sourceFrame ? `分镜 ${sourceFrame.index}` : '故事板';
 
     state.setBusy(true);
@@ -6294,7 +5730,7 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
     try {
       const res = await window.cloudatlas.analyzeImage({
         ...endpointPayload(endpoint),
-        prompt: adaptPrompt,
+        prompt: adaptPrompt + buildReferenceImageContext(images),
         images: images.map((img) => img.dataUrl),
         temperature: 0.35
       });
@@ -6318,14 +5754,18 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
   return (
     <ModuleShell
       title="短视频"
+      moduleName="短视频"
       busy={state.busy}
       error={state.error}
       message={state.message}
       onGenerate={generateStoryboard}
       secondaryAction={{ label: '用故事板/首图生成视频', onClick: () => void generateVideo('storyboard') }}
-      prompt={prompt}
+      prompt={prompt + buildLogoContext(logo)}
+      images={images}
+      logo={logo}
     >
       <ImagePicker images={images} setImages={setImages} targetModule="短视频" />
+      <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField
         label="视频大师案例"
         value={caseId}
@@ -6522,20 +5962,15 @@ function ToolsModule() {
         </div>
         {videos.length > 0 && <pre className="status-box">{videos.map((video) => video.filename).join('\n')}</pre>}
         {engineStatus && <pre className="status-box">{engineStatus}</pre>}
-        <OperationStatusPanel
-          busy={state.busy}
-          error={state.error}
-          message={state.message}
-          busyTitle="本地工具处理中"
-          successTitle="本地工具处理完成"
-          progressSteps={['读取本地文件', '调用本地引擎', '生成处理结果', '保存到资产库']}
-          idleText="上传图片后可做超分或矢量化；选择两个以上视频后可合并。处理结果会自动进入右侧资产库。"
-        />
+        {state.error && <div className="alert error">{state.error}</div>}
+        {state.message && <div className="alert ok">{state.message}</div>}
+        <div className="actions">
+          <button className="btn" type="button" onClick={() => void window.cloudatlas.saveFile({ content: svgText, defaultName: `vector_${Date.now()}.svg` })}>
+            <Save size={15} /> 保存 SVG
+          </button>
+        </div>
       </section>
-      <section className="module-card prompt-card">
-        <div className="panel-header"><strong>SVG 预览</strong><button className="icon-btn" type="button" title="保存 SVG" onClick={() => void window.cloudatlas.saveFile({ content: svgText, defaultName: `vector_${Date.now()}.svg` })}><Save size={15} /></button></div>
-        <textarea className="prompt-preview" value={svgText} readOnly placeholder="矢量化结果会显示在这里" />
-      </section>
+      <WorkbenchResultArea busy={state.busy} message={state.message} liveText={svgText} />
     </div>
   );
 }
@@ -6602,13 +6037,13 @@ function SettingsModule() {
     ].join('\n'));
   };
   const saveSummary = () => {
-    void window.cloudatlas.saveFile({ content: summary, defaultName: `mengyi_diagnostics_${Date.now()}.txt` });
+    void window.cloudatlas.saveFile({ content: summary, defaultName: `cloudatlas_diagnostics_${Date.now()}.txt` });
   };
   const saveProjectArchive = () => {
     const archive = exportProjectArchive();
     void window.cloudatlas.saveFile({
       content: JSON.stringify(archive, null, 2),
-      defaultName: `mengyi_project_archive_${Date.now()}.json`
+      defaultName: `cloudatlas_project_archive_${Date.now()}.json`
     });
     setArchiveStatus(`已生成项目归档：${archive.gallery.length} 个资产，${archive.customDetailPresets.length} 个详情页预设，${archive.modelProfiles.length} 个模特档案，${archive.promptTemplates?.length || 0} 条业务指令模板`);
   };
@@ -6720,7 +6155,7 @@ function SettingsModule() {
       </section>
       <section className="settings-section">
         <h3>本地项目归档</h3>
-        <p className="section-note">导出/导入当前业务数据，包括资产库、商品/SKU档案、发布/渠道计划、详情页自定义预设、模特档案、业务指令模板、生产任务看板和本地模型配置。</p>
+        <p className="section-note">导出/导入当前业务数据，包括资产库、商品/SKU档案、发布/渠道计划、详情页自定义预设、模特档案、业务指令模板、生产任务看板和本地模型配置；不连接云端后台。</p>
         <div className="diagnostic-toolbar">
           <button className="btn" type="button" onClick={saveProjectArchive}>
             <Save size={16} /> 导出项目归档
@@ -6776,16 +6211,14 @@ function App() {
     { id: 'planning', node: <PlanningBrainModule /> },
     { id: 'thinking', node: <ThinkingBrainModule /> },
     { id: 'workspace', node: <WorkspaceModule /> },
-    { id: 'commerce', node: <CommerceRoadmapModule onSelectModule={setActive} /> },
+    { id: 'commerce', node: <CommerceRoadmapModule /> },
     { id: 'video', node: <VideoModule /> },
     { id: 'tools', node: <ToolsModule /> },
     { id: 'settings', node: <SettingsModule /> }
-  ], [setActive]);
+  ], []);
   const shellStyle = {
     '--asset-panel-width': `${layout.assetPanelWidth}px`
   } as React.CSSProperties;
-  const activeMeta = moduleMeta[active];
-  const activeGuide = getModuleGuide(active);
   const startAssetResize = (event: React.PointerEvent<HTMLButtonElement>) => {
     event.preventDefault();
     const startX = event.clientX;
@@ -6804,42 +6237,21 @@ function App() {
 
   return (
     <div
-      className={`app-shell theme-${layout.theme} ${layout.sidebarCollapsed ? 'sidebar-collapsed' : ''} ${layout.assetPanelCollapsed ? 'asset-panel-collapsed' : ''}`}
+      className={`app-shell ${layout.sidebarCollapsed ? 'sidebar-collapsed' : ''} ${layout.assetPanelCollapsed ? 'asset-panel-collapsed' : ''}`}
       style={shellStyle}
     >
       <AppTopBar
         active={active}
         sidebarCollapsed={layout.sidebarCollapsed}
         assetPanelCollapsed={layout.assetPanelCollapsed}
-        theme={layout.theme}
         onToggleSidebar={() => updateLayout({ sidebarCollapsed: !layout.sidebarCollapsed })}
         onToggleAssetPanel={() => updateLayout({ assetPanelCollapsed: !layout.assetPanelCollapsed })}
-        onToggleTheme={() => updateLayout({ theme: layout.theme === 'light' ? 'dark' : 'light' })}
         onSelectModule={setActive}
       />
       <nav className="sidebar">
-        <button className="sidebar-local-toggle" type="button" title={layout.sidebarCollapsed ? '展开菜单' : '收起菜单'} onClick={() => updateLayout({ sidebarCollapsed: !layout.sidebarCollapsed })}>
-          <Menu size={17} />
-        </button>
         <div className="brand">
           <div className="brand-mark"><Shirt size={20} /><i /></div>
           <div><b>萌衣数创</b><span>宝宝服饰电商工作台</span></div>
-          <button className="side-toggle icon-btn" type="button" title={layout.sidebarCollapsed ? '展开菜单' : '收起菜单'} onClick={() => updateLayout({ sidebarCollapsed: !layout.sidebarCollapsed })}>
-            <Menu size={16} />
-          </button>
-        </div>
-        <div className="quick-start">
-          <strong>{layout.sidebarCollapsed ? '当前模块' : `当前模块：${activeMeta.headline}`}</strong>
-          {!layout.sidebarCollapsed && (
-            <>
-              <span>{activeMeta.summary}</span>
-              <div className="quick-start-steps">
-                {activeGuide.process.slice(0, 3).map((step, index) => (
-                  <span key={step}><b>{String(index + 1).padStart(2, '0')}</b>{step}</span>
-                ))}
-              </div>
-            </>
-          )}
         </div>
         {sidebarGroups.map((group) => (
           <div className="sidebar-group" key={group.title}>
@@ -6856,14 +6268,6 @@ function App() {
             })}
           </div>
         ))}
-        <div className="side-foot">
-          <button className="ghost-btn" type="button" onClick={() => setActive('home')}>
-            <Compass size={15} /> 总览
-          </button>
-          <button className="primary-btn" type="button" onClick={() => setActive('settings')}>
-            <Settings size={15} /> 设置
-          </button>
-        </div>
       </nav>
       <main className="main-area">
         <RuntimeBanner />

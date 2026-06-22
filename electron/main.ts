@@ -1,15 +1,52 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeImage, protocol, net } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { randomUUID } from 'node:crypto';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writePsdBuffer, type Psd } from 'ag-psd';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const workspaceRoot = path.resolve(__dirname, '..', '..');
 const originalResourcesDir = path.resolve(workspaceRoot, 'resources');
+const assetProtocol = 'mengyi-asset';
+let assetProtocolRegistered = false;
+
+function resolveDevUserDataDir(): string {
+  const explicitDir = process.env.MENGYI_USER_DATA_DIR?.trim();
+  if (explicitDir) return explicitDir;
+  if (!process.env.VITE_DEV_SERVER_URL) return '';
+  const devDataRoot = path.join(workspaceRoot, '.dev-user-data');
+  if (!fs.existsSync(devDataRoot)) return '';
+  const latestCopy = fs.readdirSync(devDataRoot, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.startsWith('current-copy-'))
+    .map((entry) => entry.name)
+    .sort()
+    .pop();
+  return latestCopy ? path.join(devDataRoot, latestCopy) : '';
+}
+
+const devUserDataDir = resolveDevUserDataDir();
+
+if (process.env.VITE_DEV_SERVER_URL) {
+  app.commandLine.appendSwitch('disable-gpu');
+  app.commandLine.appendSwitch('disable-gpu-compositing');
+  app.commandLine.appendSwitch('disable-gpu-sandbox');
+  app.commandLine.appendSwitch('disable-features', 'Vulkan,UseSkiaRenderer,CanvasOopRasterization');
+  app.commandLine.appendSwitch('disk-cache-size', '0');
+  app.disableHardwareAcceleration();
+}
+
+if (devUserDataDir) {
+  fs.mkdirSync(devUserDataDir, { recursive: true });
+  app.setPath('userData', devUserDataDir);
+}
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: assetProtocol, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+]);
 
 function findExistingPath(candidates: string[]): string | null {
   return candidates.find((candidate) => fs.existsSync(candidate)) || null;
@@ -23,8 +60,194 @@ function resourcePath(...parts: string[]): string | null {
   ]);
 }
 
+function appDataPath(...parts: string[]): string {
+  const dir = path.join(app.getPath('userData'), ...parts);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function assetUrl(filePath: string): string {
+  return `${assetProtocol}://file/${Buffer.from(filePath, 'utf8').toString('base64url')}`;
+}
+
+function decodeAssetUrlPath(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const encoded = parsed.pathname.replace(/^\/+/, '').replace(/^file\//, '');
+    if (!encoded) return null;
+    return Buffer.from(encoded, 'base64url').toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
+function registerAssetProtocol(): void {
+  if (assetProtocolRegistered) return;
+  assetProtocolRegistered = true;
+  protocol.handle(assetProtocol, async (request) => {
+    const filePath = decodeAssetUrlPath(request.url);
+    if (!filePath || !fs.existsSync(filePath)) {
+      return new Response('Asset not found', { status: 404 });
+    }
+    return net.fetch(pathToFileURL(filePath).toString());
+  });
+}
+
+function compactRaw(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return text.length > 1200 ? `${text.slice(0, 1200)}...` : text;
+}
+
+function normalizeAppError(error: unknown, fallbackTitle = '操作失败'): {
+  title: string;
+  reason: string;
+  suggestion: string;
+  raw?: string;
+  status?: number;
+  url?: string;
+} {
+  const anyError = error as Error & { status?: number; url?: string; body?: unknown; code?: string };
+  const message = error instanceof Error ? error.message : String(error || fallbackTitle);
+  const status = typeof anyError?.status === 'number' ? anyError.status : undefined;
+  const url = typeof anyError?.url === 'string' ? anyError.url : undefined;
+  const raw = compactRaw(anyError?.body ?? message);
+  const lower = message.toLowerCase();
+
+  if (/api key|authorization|unauthorized|401|403|forbidden|鉴权|认证/.test(lower) || status === 401 || status === 403) {
+    return {
+      title: '接口认证失败',
+      reason: message,
+      suggestion: '检查设置里的 API Key 是否正确、是否过期，以及中转站是否允许当前模型。',
+      raw,
+      status,
+      url
+    };
+  }
+  if (/base url|model|配置/.test(message)) {
+    return {
+      title: '接口配置不完整',
+      reason: message,
+      suggestion: '打开接口设置，确认 Base URL、API Key、模型名称都已填写并保存。',
+      raw,
+      status,
+      url
+    };
+  }
+  if (/fetch failed|econnrefused|enotfound|etimedout|network|timeout|连接|网络/.test(lower)) {
+    return {
+      title: '中转站连接失败',
+      reason: message,
+      suggestion: '检查中转站地址是否能访问、网络代理是否正常，必要时复制 Base URL 到浏览器测试。',
+      raw,
+      status,
+      url
+    };
+  }
+  if (status === 400 || status === 422 || /invalid|unsupported|参数|不支持|size|resolution|quality/.test(lower)) {
+    return {
+      title: '接口参数不支持',
+      reason: message,
+      suggestion: '优先检查模型名、图片比例、1K/2K/4K、参考图数量。部分中转模型不支持 2K/4K 或图生图参数。',
+      raw,
+      status,
+      url
+    };
+  }
+  if (status === 404 || status === 405) {
+    return {
+      title: '接口地址不匹配',
+      reason: message,
+      suggestion: '当前 Base URL 可能已经包含了具体路径，或中转站路径不同。尝试只填写域名根地址或查看中转站文档。',
+      raw,
+      status,
+      url
+    };
+  }
+  if (/json|解析|url\/base64|图片/.test(lower)) {
+    return {
+      title: '返回内容解析失败',
+      reason: message,
+      suggestion: '接口已返回但格式不符合当前解析规则。保留原始摘要，检查中转站是否返回图片 URL、base64 或任务 ID。',
+      raw,
+      status,
+      url
+    };
+  }
+  return {
+    title: fallbackTitle,
+    reason: message,
+    suggestion: '查看原始摘要，确认接口、素材文件或本地工具是否正常；如可重试，建议降低分辨率或减少参考图后再试。',
+    raw,
+    status,
+    url
+  };
+}
+
+function failureResult<T extends object>(base: T, error: unknown, title?: string): T & { success: false; error: string; errorDetail: ReturnType<typeof normalizeAppError> } {
+  const errorDetail = normalizeAppError(error, title);
+  return {
+    ...base,
+    success: false,
+    error: `${errorDetail.title}：${errorDetail.reason}`,
+    errorDetail
+  };
+}
+
+function mimeFromFilename(filename: string, fallback = 'application/octet-stream'): string {
+  const ext = path.extname(filename || '').slice(1).toLowerCase();
+  if (ext === 'png') return 'image/png';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'gif') return 'image/gif';
+  if (ext === 'mp4') return 'video/mp4';
+  if (ext === 'webm') return 'video/webm';
+  if (ext === 'mov') return 'video/quicktime';
+  if (ext === 'txt' || ext === 'md') return 'text/plain;charset=utf-8';
+  return fallback;
+}
+
+function extensionFromMime(mime: string, fallback: string): string {
+  if (/png/i.test(mime)) return 'png';
+  if (/jpe?g/i.test(mime)) return 'jpg';
+  if (/webp/i.test(mime)) return 'webp';
+  if (/gif/i.test(mime)) return 'gif';
+  if (/mp4/i.test(mime)) return 'mp4';
+  if (/webm/i.test(mime)) return 'webm';
+  if (/quicktime|mov/i.test(mime)) return 'mov';
+  return fallback.replace(/^\./, '') || 'bin';
+}
+
+function dataUrlInfo(dataUrl: string): { mime: string; buffer: Buffer } {
+  const match = String(dataUrl || '').match(/^data:([^;,]+)[^,]*,(.*)$/s);
+  if (!match) return { mime: 'application/octet-stream', buffer: Buffer.from(String(dataUrl || ''), 'base64') };
+  return { mime: match[1], buffer: Buffer.from(match[2], 'base64') };
+}
+
+function imageInfoFromBuffer(buffer: Buffer): { width?: number; height?: number } {
+  const image = nativeImage.createFromBuffer(buffer);
+  if (image.isEmpty()) return {};
+  const size = image.getSize();
+  return { width: size.width, height: size.height };
+}
+
+function createImageThumbnail(buffer: Buffer, targetPath: string): string | undefined {
+  const image = nativeImage.createFromBuffer(buffer);
+  if (image.isEmpty()) return undefined;
+  const size = image.getSize();
+  const longest = Math.max(size.width, size.height) || 1;
+  const scale = Math.min(1, 480 / longest);
+  const thumbnail = image.resize({
+    width: Math.max(1, Math.round(size.width * scale)),
+    height: Math.max(1, Math.round(size.height * scale)),
+    quality: 'good'
+  });
+  fs.writeFileSync(targetPath, thumbnail.toPNG());
+  return targetPath;
+}
+
 function tmpPath(ext: string): string {
-  return path.join(os.tmpdir(), `cloudatlas_lite_${Date.now()}_${Math.random().toString(16).slice(2)}.${ext.replace(/^\./, '')}`);
+  return path.join(os.tmpdir(), `mengyi_${Date.now()}_${Math.random().toString(16).slice(2)}.${ext.replace(/^\./, '')}`);
 }
 
 function writeDataUrlToTemp(dataUrl: string, ext = 'png'): string {
@@ -352,7 +575,7 @@ function buildChatMessages(prompt: string, images: string[] = [], systemInstruct
 
 function usesChatImageGeneration(model: string, params: any): boolean {
   const normalized = String(model || '').toLowerCase();
-  return Boolean(params.forceChatCompletions || normalized.includes('grok-imagine') || normalized.includes('grok-image'));
+  return Boolean(params.forceChatCompletions || normalized.includes('grok-imagine') || normalized.includes('grok-image') || normalized.includes('gpt-image'));
 }
 
 function normalizedImageQuality(params: any): string | undefined {
@@ -395,7 +618,8 @@ async function generateImage(params: any): Promise<any> {
   };
 
   if (referenceImages.length > 0 || usesChatImageGeneration(model, params)) {
-    return generateImageViaChatCompletions({ ...params, baseUrl }, headers, prompt, referenceImages, model);
+    const sizeHint = params.size ? `\nImage size: ${params.size}.` : '';
+    return generateImageViaChatCompletions({ ...params, baseUrl }, headers, prompt + sizeHint, referenceImages, model);
   }
 
   const data = await requestJsonCandidates(endpointCandidates(baseUrl, ['/v1/images/generations', '/images/generations']), () => ({
@@ -530,7 +754,7 @@ async function pollVideo(params: any): Promise<any> {
 }
 
 async function saveDataUrl(params: any): Promise<any> {
-  const defaultName = params.defaultName || `cloudatlas_${Date.now()}.${params.format || 'png'}`;
+  const defaultName = params.defaultName || `mengyi_${Date.now()}.${params.format || 'png'}`;
   const result = await dialog.showSaveDialog({ defaultPath: defaultName });
   if (result.canceled || !result.filePath) return { success: false, cancelled: true };
   if (params.content) {
@@ -568,7 +792,7 @@ async function openFiles(): Promise<any> {
 async function openProjectArchive(): Promise<any> {
   const result = await dialog.showOpenDialog({
     properties: ['openFile'],
-    filters: [{ name: 'CloudAtlas Project Archive', extensions: ['json'] }]
+    filters: [{ name: '萌衣数创项目归档', extensions: ['json'] }]
   });
   if (result.canceled || !result.filePaths[0]) return { success: false, cancelled: true };
   const filePath = result.filePaths[0];
@@ -591,6 +815,153 @@ function safeFileName(value: string, fallback: string): string {
 function writeDataUrlFile(filePath: string, dataUrl: string): void {
   const base64 = String(dataUrl || '').includes(',') ? String(dataUrl || '').split(',')[1] : String(dataUrl || '');
   fs.writeFileSync(filePath, Buffer.from(base64, 'base64'));
+}
+
+function readAssetBuffer(params: any): { buffer: Buffer; mimeType: string; sourceName: string } {
+  const explicitPath = String(params?.filePath || params?.path || '').trim();
+  if (explicitPath) {
+    if (!fs.existsSync(explicitPath)) throw new Error(`素材文件不存在：${explicitPath}`);
+    return {
+      buffer: fs.readFileSync(explicitPath),
+      mimeType: params?.mimeType || mimeFromFilename(explicitPath),
+      sourceName: params?.filename || path.basename(explicitPath)
+    };
+  }
+
+  const dataUrl = String(params?.dataUrl || '').trim();
+  if (!dataUrl) throw new Error('缺少可保存的素材文件数据');
+  if (/^https?:\/\//i.test(dataUrl)) {
+    throw new Error('远程素材需要先下载后再保存到本地资产库');
+  }
+  const info = dataUrlInfo(dataUrl);
+  return {
+    buffer: info.buffer,
+    mimeType: params?.mimeType || info.mime,
+    sourceName: params?.filename || `asset_${Date.now()}.${extensionFromMime(info.mime, params?.format || 'png')}`
+  };
+}
+
+async function saveAssetFile(params: any): Promise<any> {
+  try {
+    let buffer: Buffer;
+    let mimeType: string;
+    let sourceName: string;
+
+    const dataUrl = String(params?.dataUrl || '').trim();
+    if (/^https?:\/\//i.test(dataUrl)) {
+      const response = await fetch(dataUrl);
+      if (!response.ok) throw new Error(`下载远程素材失败：HTTP ${response.status}`);
+      buffer = Buffer.from(await response.arrayBuffer());
+      mimeType = params?.mimeType || response.headers.get('content-type') || mimeFromFilename(dataUrl);
+      sourceName = params?.filename || path.basename(new URL(dataUrl).pathname) || `asset_${Date.now()}.${extensionFromMime(mimeType, 'bin')}`;
+    } else {
+      const resolved = readAssetBuffer(params);
+      buffer = resolved.buffer;
+      mimeType = resolved.mimeType;
+      sourceName = resolved.sourceName;
+    }
+
+    const type = params?.type === 'video' ? 'video' : params?.type === 'image' ? 'image' : mimeType.startsWith('video/') ? 'video' : 'image';
+    const ext = path.extname(sourceName).slice(1) || extensionFromMime(mimeType, type === 'video' ? 'mp4' : 'png');
+    const id = String(params?.id || randomUUID());
+    const today = new Date().toISOString().slice(0, 10);
+    const assetDir = appDataPath('local-assets', type, today);
+    const baseName = safeFileName(path.basename(sourceName, path.extname(sourceName)), `asset_${Date.now()}`);
+    const filePath = path.join(assetDir, `${baseName}_${id.slice(0, 8)}.${ext}`);
+    fs.writeFileSync(filePath, buffer);
+
+    const stat = fs.statSync(filePath);
+    const imageInfo = type === 'image' ? imageInfoFromBuffer(buffer) : {};
+    const thumbnailDir = appDataPath('local-assets', 'thumbnails', today);
+    const thumbnailPath = type === 'image'
+      ? createImageThumbnail(buffer, path.join(thumbnailDir, `${baseName}_${id.slice(0, 8)}.png`))
+      : undefined;
+
+    return {
+      success: true,
+      id,
+      filename: path.basename(filePath),
+      filePath,
+      fileUrl: assetUrl(filePath),
+      thumbnailPath,
+      thumbnailUrl: thumbnailPath ? assetUrl(thumbnailPath) : undefined,
+      fileSize: stat.size,
+      mimeType,
+      ...imageInfo
+    };
+  } catch (error) {
+    return failureResult({}, error, '素材保存失败');
+  }
+}
+
+async function readAssetFile(params: any): Promise<any> {
+  try {
+    const filePath = String(params?.filePath || params?.path || '').trim();
+    if (!filePath) throw new Error('缺少素材文件路径');
+    if (!fs.existsSync(filePath)) throw new Error(`素材文件不存在：${filePath}`);
+    return {
+      success: true,
+      dataUrl: fileToDataUrl(filePath, params?.mimeType || mimeFromFilename(filePath))
+    };
+  } catch (error) {
+    return failureResult({}, error, '素材读取失败');
+  }
+}
+
+async function getAssetInfo(params: any): Promise<any> {
+  try {
+    const filePath = String(params?.filePath || params?.path || '').trim();
+    if (!filePath) throw new Error('缺少素材文件路径');
+    if (!fs.existsSync(filePath)) throw new Error(`素材文件不存在：${filePath}`);
+    const buffer = fs.readFileSync(filePath);
+    const mimeType = params?.mimeType || mimeFromFilename(filePath);
+    const stat = fs.statSync(filePath);
+    const imageInfo = mimeType.startsWith('image/') ? imageInfoFromBuffer(buffer) : {};
+    return {
+      success: true,
+      filename: path.basename(filePath),
+      filePath,
+      fileUrl: assetUrl(filePath),
+      fileSize: stat.size,
+      mimeType,
+      ...imageInfo
+    };
+  } catch (error) {
+    return failureResult({}, error, '素材信息读取失败');
+  }
+}
+
+async function migrateAssetFiles(params: any): Promise<any> {
+  try {
+    const items = Array.isArray(params?.items) ? params.items : [];
+    const migrated: any[] = [];
+    for (const item of items) {
+      if (!item?.id || !item?.dataUrl || !['image', 'video'].includes(item.type)) continue;
+      const saved = await saveAssetFile({
+        id: item.id,
+        type: item.type,
+        filename: item.filename,
+        dataUrl: item.dataUrl,
+        mimeType: item.mimeType
+      });
+      if (!saved.success) continue;
+      migrated.push({
+        id: item.id,
+        dataUrl: undefined,
+        filePath: saved.filePath,
+        fileUrl: saved.fileUrl,
+        thumbnailPath: saved.thumbnailPath,
+        thumbnailUrl: saved.thumbnailUrl,
+        fileSize: saved.fileSize,
+        mimeType: saved.mimeType,
+        width: item.width || saved.width,
+        height: item.height || saved.height
+      });
+    }
+    return { success: true, migrated: migrated.length, items: migrated };
+  } catch (error) {
+    return failureResult({}, error, '旧素材迁移失败');
+  }
 }
 
 function normalizePixelData(value: any): Uint8ClampedArray {
@@ -622,7 +993,7 @@ async function exportPsdAsset(params: any): Promise<any> {
     throw new Error('PSD 导出失败：图片尺寸无效');
   }
   const sourcePixels = normalizePixelData(params?.imageData || params);
-  const defaultBase = safeFileName(String(params?.filename || `cloudatlas_psd_${Date.now()}`).replace(/\.[^.]+$/, ''), 'cloudatlas_psd');
+  const defaultBase = safeFileName(String(params?.filename || `mengyi_psd_${Date.now()}`).replace(/\.[^.]+$/, ''), 'mengyi_psd');
   const result = await dialog.showSaveDialog({
     defaultPath: `${defaultBase}.psd`,
     filters: [{ name: 'Photoshop Document', extensions: ['psd'] }]
@@ -630,7 +1001,7 @@ async function exportPsdAsset(params: any): Promise<any> {
   if (result.canceled || !result.filePath) return { success: false, cancelled: true };
 
   const promptNote = [
-    `Module: ${params?.moduleName || 'CloudAtlas asset'}`,
+    `Module: ${params?.moduleName || '萌衣数创素材'}`,
     `Source file: ${params?.filename || defaultBase}`,
     params?.tags?.length ? `Tags: ${params.tags.join(', ')}` : '',
     params?.note ? `Note: ${params.note}` : '',
@@ -691,7 +1062,7 @@ async function exportAssetPack(params: any): Promise<any> {
     title: '选择素材包导出目录'
   });
   if (result.canceled || !result.filePaths[0]) return { success: false, cancelled: true };
-  const rootDir = path.join(result.filePaths[0], safeFileName(params?.folderName || `cloudatlas_asset_pack_${Date.now()}`, 'cloudatlas_asset_pack'));
+  const rootDir = path.join(result.filePaths[0], safeFileName(params?.folderName || `mengyi_asset_pack_${Date.now()}`, 'mengyi_asset_pack'));
   fs.mkdirSync(rootDir, { recursive: true });
   fs.mkdirSync(path.join(rootDir, 'images'), { recursive: true });
   fs.mkdirSync(path.join(rootDir, 'videos'), { recursive: true });
@@ -701,6 +1072,11 @@ async function exportAssetPack(params: any): Promise<any> {
     const prefix = `${String(index + 1).padStart(3, '0')}_${safeFileName(item.filename || item.moduleName, 'asset')}`;
     if (item.text) {
       fs.writeFileSync(path.join(rootDir, 'texts', `${prefix.replace(/\.[^.]+$/, '')}.txt`), item.text, 'utf8');
+      count += 1;
+    } else if (item.filePath && fs.existsSync(item.filePath)) {
+      const ext = path.extname(item.filename || item.filePath).replace(/^\./, '') || (item.type === 'video' ? 'mp4' : 'png');
+      const dir = item.type === 'video' ? 'videos' : 'images';
+      fs.copyFileSync(item.filePath, path.join(rootDir, dir, `${prefix.replace(/\.[^.]+$/, '')}.${ext}`));
       count += 1;
     } else if (item.dataUrl) {
       const ext = path.extname(item.filename || '').replace(/^\./, '') || (item.type === 'video' ? 'mp4' : 'png');
@@ -811,24 +1187,30 @@ async function mergeVideos(params: any): Promise<any> {
 
 function registerIpc(): void {
   ipcMain.handle('ai:generateImage', async (_event, params) => {
-    try { return await generateImage(params); } catch (error) { return { success: false, images: [], error: error instanceof Error ? error.message : String(error) }; }
+    try { return await generateImage(params); } catch (error) { return failureResult({ images: [] }, error, '图像生成失败'); }
   });
   ipcMain.handle('ai:editImage', async (_event, params) => {
-    try { return await editImage(params); } catch (error) { return { success: false, images: [], error: error instanceof Error ? error.message : String(error) }; }
+    try { return await editImage(params); } catch (error) { return failureResult({ images: [] }, error, '图像编辑失败'); }
   });
   ipcMain.handle('ai:generateText', async (_event, params) => {
-    try { return await generateText(params); } catch (error) { return { success: false, text: '', error: error instanceof Error ? error.message : String(error) }; }
+    try { return await generateText(params); } catch (error) { return failureResult({ text: '' }, error, '文本生成失败'); }
   });
   ipcMain.handle('ai:generateVideo', async (_event, params) => {
-    try { return await generateVideo(params); } catch (error) { return { success: false, error: error instanceof Error ? error.message : String(error) }; }
+    try { return await generateVideo(params); } catch (error) { return failureResult({}, error, '视频生成失败'); }
   });
-  ipcMain.handle('ai:pollVideo', async (_event, params) => pollVideo(params));
+  ipcMain.handle('ai:pollVideo', async (_event, params) => {
+    try { return await pollVideo(params); } catch (error) { return failureResult({}, error, '视频轮询失败'); }
+  });
   ipcMain.handle('file:openImages', () => openFiles());
   ipcMain.handle('file:openProjectArchive', () => openProjectArchive());
   ipcMain.handle('file:save', (_event, params) => saveDataUrl(params));
+  ipcMain.handle('file:saveAssetFile', (_event, params) => saveAssetFile(params));
+  ipcMain.handle('file:readAssetFile', (_event, params) => readAssetFile(params));
+  ipcMain.handle('file:getAssetInfo', (_event, params) => getAssetInfo(params));
+  ipcMain.handle('file:migrateAssetFiles', (_event, params) => migrateAssetFiles(params));
   ipcMain.handle('file:exportAssetPack', (_event, params) => exportAssetPack(params));
   ipcMain.handle('file:exportPsdAsset', async (_event, params) => {
-    try { return await exportPsdAsset(params); } catch (error) { return { success: false, error: error instanceof Error ? error.message : String(error) }; }
+    try { return await exportPsdAsset(params); } catch (error) { return failureResult({}, error, 'PSD 导出失败'); }
   });
   ipcMain.handle('video:download', async (_event, params) => downloadVideo(params));
   ipcMain.handle('video:pickVideos', () => pickVideos());
@@ -867,6 +1249,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  registerAssetProtocol();
   registerIpc();
   createWindow();
   app.on('activate', () => {

@@ -151,44 +151,53 @@ const rendererChecks = [
   'removeGalleryItem',
   'toggleGalleryFavorite',
   'updateGalleryItemMeta',
-  'asset-meta-editor',
+  'asset-context-menu',
+  'asset-context-menu-info',
+  'asset-export-menu',
+  'exportImageAsFormat',
+  'data:image/webp',
+  'displayedGallery',
+  'displayCount',
   'asset-preview-modal',
-  'asset-text-preview',
+  'asset-preview-trigger',
   'asset-action-btn',
   '点击放大预览',
   '保存到本地',
   'sendAssetToModule',
   'consumePendingAssetUses',
   '引用到：',
-  '引用到当前选择的功能页',
-  '标签，用逗号分隔',
+  '引用到当前模块',
+  '标签：',
   'buildAssetDeliveryManifest',
   '导出交付清单',
   '导出素材包',
   'exportAssetPack',
   'exportPsdAsset',
-  '萌衣数创本地资产交付清单',
+  'CloudAtlas 本地资产交付清单',
   '只看精选',
-  '标为精选',
+  '取消收藏',
+  '收藏',
   '导入图片',
   '本地导入图片',
   '从资产库加入',
   'asset-picker',
-  'asset-head-actions',
   'asset-tools',
-  'quick-start',
-  'topbar-subtitle',
-  'uploader-empty',
-  'thumb-card',
-  'asset-picker-head',
-  'asset-quick-bar',
-  'output-meta',
-  '已入库',
-  '生成结果质检',
-  'buildBabyAssetQualityReport',
-  'asset-qa-board',
-  '导出质检报告',
-  '生成返修任务',
+  'asset-tools-stats',
+  '更多操作',
+  'asset-load-more',
+  '加载更多',
+  'result-list',
+  'asset-grid-mode',
+  'app-shell',
+  'workbench',
+  'uploader',
+  'result-card',
+  'asset-picker-grid',
+  'result-area',
+  'result-area-foot',
+  'WORKBENCH_RESULT_ALIASES',
+  'matchesResultArea',
+  'result-area-foot-hint',
   '视觉文案',
   'copywritingTasks',
   'buildCopywritingPrompt',
@@ -205,7 +214,7 @@ const rendererChecks = [
   '拼接详情页长图',
   'stitchDetailLongImage',
   '详情页长图',
-  '企划大脑',
+  '上新企划',
   'planningTasks',
   'planningPresets',
   '生成当前企划页',
@@ -275,10 +284,10 @@ const rendererChecks = [
 const imageConstraintChecks = [
   'ImageConstraintPanel',
   'withImageConstraints',
-  '宝宝服饰电商预设',
-  '高保真复核预设',
-  'buildBabyAssetReviewNote',
-  'babyAssetTags',
+  'imageConstraints',
+  'lockColor',
+  'lockPattern',
+  'lockConstruction',
   '全局生图约束',
   '颜色锁定',
   '图案/印花锁定',
@@ -323,6 +332,15 @@ function read(file) {
   return fs.readFileSync(path.join(root, file), 'utf8');
 }
 
+function readTree(dir) {
+  const entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true });
+  return entries.map((entry) => {
+    const relative = path.join(dir, entry.name);
+    if (entry.isDirectory()) return readTree(relative);
+    return /\.(ts|tsx)$/.test(entry.name) ? read(relative) : '';
+  }).join('\n');
+}
+
 for (const file of requiredFiles) {
   assert(fs.existsSync(path.join(root, file)), `missing file: ${file}`);
 }
@@ -345,7 +363,7 @@ for (const needle of mainChecks) {
   assert(main.includes(needle), `missing main marker: ${needle}`);
 }
 
-const renderer = read('src/main.tsx');
+const renderer = readTree('src');
 for (const needle of rendererChecks) {
   assert(renderer.includes(needle), `missing renderer marker: ${needle}`);
 }

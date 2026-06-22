@@ -1495,7 +1495,7 @@ export function buildWorkspacePrompt(args: {
 }): string {
   const project = args.projectName.trim() || '服装视觉项目';
   const custom = args.customPrompt.trim() ? `\n项目补充：${args.customPrompt.trim()}` : '';
-  const base = `你是萌衣数创生产看板的本地业务编排助手。项目：${project}
+  const base = `你是元域工作台的本地业务编排助手。项目：${project}
 请把上传素材、业务目标和当前生产模块整理成可执行看板。不要输出云端后台、会员、余额、机器码、订单或管理员流程。`;
 
   switch (args.task) {
@@ -1834,4 +1834,102 @@ export function buildChannelPublishingCalendarText(args: { title: string; sku: s
     '|---|---|---|---|---|',
     ...list.map((channel, index) => `| 第${index + 1}轮 | ${channel} | ${index % 2 === 0 ? '图文/短视频' : '直播/私域'} | 主图、详情页、卖点文案 | 草稿 |`)
   ].join('\n');
+}
+
+export function buildDetailAiAnalysisPrompt(args: {
+  presetName: string;
+  presetScreens: Array<{ index: number; label: string; displayType: string }>;
+}): string {
+  const screensSummary = args.presetScreens.map(s => `${s.index}. ${s.label} (${s.displayType})`).join('\n');
+  return `
+你是一位资深的电商详情页策划专家。请根据提供的产品参考图、Logo、尺码表等信息，为我制定一份完整的详情页生成方案。
+
+【分析目标】
+- 产品：根据参考图识别产品品类、风格、特点
+- 目标：给出适合该产品的详情页生成策略和建议
+- 输出：结构化的分析报告 + 可直接使用的详情页模板 JSON
+
+【当前详情页预设】
+预设名称：${args.presetName}
+屏幕结构：
+${screensSummary}
+
+【分析任务】
+请按以下结构输出分析结果：
+
+一、产品核心判断
+- 品类：识别产品属于哪一类（服装/鞋包/家居等）
+- 风格：整体设计风格（简约/复古/运动/甜美等）
+- 目标人群：适合的年龄层、性别、消费场景
+- 主要卖点：从参考图中提取的核心卖点
+- 适合强调的细节：哪些细节值得在详情页中突出展示
+
+二、推荐详情页结构
+- 首屏应该讲什么：如何吸引用户点击和停留
+- 面料/细节屏应该讲什么：如何展示产品品质
+- 尺码屏应该怎么呈现：如何让用户快速找到合适尺码
+- 场景/上身效果是否需要：是否需要模特上身展示
+- 结尾转化屏应该讲什么：如何促进用户下单
+
+三、图片生成建议
+- 哪些图适合生成平铺：展示产品版型和细节
+- 哪些图适合生成模特图：展示穿着效果
+- 哪些图适合做细节特写：突出工艺和质感
+- 每张参考图该怎么被使用：给出具体使用建议
+
+四、素材缺口
+- 还缺什么图：当前素材缺少哪些角度或场景
+- 哪些角度不够：哪些部位需要补充拍摄
+- 尺码表是否完整：现有尺码数据是否充足
+- Logo 是否适合放入成品：Logo 尺寸和风格是否匹配
+
+五、可直接用于详情页生成的补充提示词
+- 针对不同屏幕类型的补充提示词
+- 风格统一的提示词建议
+- 避免的常见错误提示
+
+【输出格式要求】
+1. 第一部分：分析说明（给用户看）
+   - 使用清晰的 Markdown 格式
+   - 语言简洁专业
+   - 基于提供的参考图进行分析，不要凭空想象
+
+2. 第二部分：详情页模板 JSON（必须在最后输出）
+   - JSON 必须用以下标记精确包裹：
+     DETAIL_TEMPLATE_JSON_START
+     { ...JSON内容... }
+     DETAIL_TEMPLATE_JSON_END
+   - JSON 字段必须完整，不能缺失
+   - displayType 只能使用以下值之一：model, product, text, graphic, hero, detail, size, styling, brand
+
+【JSON 模板结构】
+必须包含以下字段：
+{
+  "name": "AI生成模板名称",
+  "overallStyle": "整体视觉风格描述",
+  "suitableCategories": "适用品类",
+  "colorPalette": "色彩系统描述",
+  "suggestedRefInfo": "建议参考素材",
+  "screens": [
+    {
+      "index": 1,
+      "label": "屏幕名称",
+      "style": "本屏视觉风格",
+      "design": "设计说明",
+      "copywriting": "本屏文案内容",
+      "layout": "布局说明",
+      "displayType": "hero",
+      "generationPrompt": "本屏图片生成提示词，包含详细的视觉描述"
+    }
+  ]
+}
+
+【注意事项】
+- 必须生成 6-10 个屏幕，覆盖首屏、产品展示、细节特写、尺码表、场景穿搭、品牌结尾等
+- generationPrompt 要详细，能直接用于 AI 图片生成
+- JSON 必须是有效的，不能有语法错误
+- 如果无法生成有效 JSON，请在分析说明中明确说明
+
+开始分析：
+`.trim();
 }
