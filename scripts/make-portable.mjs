@@ -11,6 +11,7 @@ const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const appResourcesDir = path.join(appDir, 'resources');
 const electronAppDir = path.join(appResourcesDir, 'app');
 const sourceResourcesDir = path.resolve(root, '..', 'resources');
+const localResourcesDir = path.join(root, 'resources');
 
 function ensureInside(parent, target) {
   const parentPath = path.resolve(parent);
@@ -39,13 +40,21 @@ for (const required of [
 }
 
 ensureInside(root, outRoot);
-fs.mkdirSync(electronAppDir, { recursive: true });
 
 const renamedExePath = path.join(appDir, '萌衣数创.exe');
 if (fs.existsSync(appDir)) fs.rmSync(appDir, { recursive: true, force: true });
 fs.cpSync(electronDist, appDir, { recursive: true });
 const exePath = path.join(appDir, 'electron.exe');
 if (fs.existsSync(exePath)) fs.renameSync(exePath, renamedExePath);
+
+// Remove default_app.asar so Electron loads our app directory instead
+const defaultAppAsar = path.join(appResourcesDir, 'default_app.asar');
+if (fs.existsSync(defaultAppAsar)) {
+  fs.rmSync(defaultAppAsar, { force: true });
+  console.log(`Removed default_app.asar`);
+}
+
+fs.mkdirSync(electronAppDir, { recursive: true });
 
 const rendererDest = path.join(electronAppDir, 'dist-renderer');
 if (fs.existsSync(rendererDest)) fs.rmSync(rendererDest, { recursive: true, force: true });
@@ -55,6 +64,8 @@ console.log(`Copied dist-renderer to ${rendererDest}`);
 const electronDest = path.join(electronAppDir, 'dist-electron');
 if (fs.existsSync(electronDest)) fs.rmSync(electronDest, { recursive: true, force: true });
 fs.cpSync(path.join(root, 'dist-electron'), electronDest, { recursive: true });
+console.log(`Copied dist-electron to ${electronDest}`);
+
 fs.writeFileSync(
   path.join(electronAppDir, 'package.json'),
   JSON.stringify({
@@ -65,14 +76,74 @@ fs.writeFileSync(
   }, null, 2),
   'utf8'
 );
+console.log(`Created package.json at ${path.join(electronAppDir, 'package.json')}`);
 
 const copiedResources = [];
-if (copyIfExists(path.join(sourceResourcesDir, 'realesrgan'), path.join(appResourcesDir, 'realesrgan'))) copiedResources.push('realesrgan');
-if (copyIfExists(path.join(sourceResourcesDir, 'vtracer'), path.join(appResourcesDir, 'vtracer'))) copiedResources.push('vtracer');
-if (copyIfExists(
-  path.join(sourceResourcesDir, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static'),
-  path.join(appResourcesDir, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static')
-)) copiedResources.push('ffmpeg-static');
+const missingResources = [];
+
+function findResource(name) {
+  const localPath = path.join(localResourcesDir, name);
+  if (fs.existsSync(localPath)) return localPath;
+  const parentPath = path.join(sourceResourcesDir, name);
+  if (fs.existsSync(parentPath)) return parentPath;
+  return null;
+}
+
+const realesrganSrc = findResource('realesrgan');
+const realesrganDest = path.join(appResourcesDir, 'realesrgan');
+if (realesrganSrc && copyIfExists(realesrganSrc, realesrganDest)) {
+  copiedResources.push('realesrgan');
+} else {
+  const checkedPaths = [path.join(localResourcesDir, 'realesrgan'), path.join(sourceResourcesDir, 'realesrgan')];
+  missingResources.push(`realesrgan (${checkedPaths.join('; ')})`);
+  console.warn(`警告: missing realesrgan resources, checked paths: ${checkedPaths.join('; ')}`);
+}
+
+const vtracerSrc = findResource('vtracer');
+const vtracerDest = path.join(appResourcesDir, 'vtracer');
+if (vtracerSrc && copyIfExists(vtracerSrc, vtracerDest)) {
+  copiedResources.push('vtracer');
+} else {
+  const checkedPaths = [path.join(localResourcesDir, 'vtracer'), path.join(sourceResourcesDir, 'vtracer')];
+  missingResources.push(`vtracer (${checkedPaths.join('; ')})`);
+  console.warn(`警告: missing vtracer resources, checked paths: ${checkedPaths.join('; ')}`);
+}
+
+const ffmpegStaticSrc = path.join(root, 'node_modules', 'ffmpeg-static');
+const ffmpegStaticDest = path.join(appResourcesDir, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static');
+if (copyIfExists(ffmpegStaticSrc, ffmpegStaticDest)) {
+  copiedResources.push('ffmpeg-static');
+} else {
+  missingResources.push(`ffmpeg-static (${ffmpegStaticSrc})`);
+  console.warn(`警告: missing ffmpeg-static resources, path: ${ffmpegStaticSrc}`);
+}
+
+const agPsdSrc = path.join(root, 'node_modules', 'ag-psd');
+const agPsdDest = path.join(electronAppDir, 'node_modules', 'ag-psd');
+if (copyIfExists(agPsdSrc, agPsdDest)) {
+  copiedResources.push('ag-psd');
+} else {
+  missingResources.push(`ag-psd (${agPsdSrc})`);
+  console.warn(`警告: missing ag-psd resources, path: ${agPsdSrc}`);
+}
+
+const pakoSrc = path.join(root, 'node_modules', 'pako');
+const pakoDest = path.join(electronAppDir, 'node_modules', 'pako');
+if (copyIfExists(pakoSrc, pakoDest)) {
+  copiedResources.push('pako');
+} else {
+  missingResources.push(`pako (${pakoSrc})`);
+  console.warn(`警告: missing pako resources, path: ${pakoSrc}`);
+}
+
+const base64JsSrc = path.join(root, 'node_modules', 'base64-js');
+const base64JsDest = path.join(electronAppDir, 'node_modules', 'base64-js');
+if (copyIfExists(base64JsSrc, base64JsDest)) {
+  copiedResources.push('base64-js');
+} else {
+  missingResources.push(`base64-js (${base64JsSrc})`);
+  console.warn(`警告: missing base64-js resources, path: ${base64JsSrc}`);
+}
 
 fs.writeFileSync(
   path.join(appDir, 'README_TESTING.txt'),

@@ -22,7 +22,7 @@ const promptChecks = [
   'OUTDOOR FASHION LOCATION SHOOT TASK',
   'RETOUCH STUDIO COMMERCIAL EDIT TASK',
   'Fashion bestseller extension task',
-  'FASHION COMMERCIAL POSTER DESIGN TASK',
+  'FASHION COMMERCIAL MAIN IMAGE DESIGN TASK',
   'CRITICAL PRODUCT CONSISTENCY',
   'GARMENT FIT & SILHOUETTE CONTROL',
   'buildGarmentFitPrompt',
@@ -98,7 +98,13 @@ const mainChecks = [
   'video:download',
   'video:pickVideos',
   'video:mergeVideos',
-  'ffmpeg:check'
+  'ffmpeg:check',
+  'resourcePathWithCandidates',
+  'process.resourcesPath',
+  'originalResourcesDir',
+  'realesrgan-ncnn-vulkan.exe',
+  'vtracer.exe',
+  'ffmpeg.exe'
 ];
 
 const rendererChecks = [
@@ -398,6 +404,19 @@ assert(viteConfig.includes("base: './'"), 'vite base must be relative for Electr
 const pkg = JSON.parse(read('package.json'));
 for (const script of ['dev:web', 'dev', 'typecheck', 'build', 'start', 'make:portable']) {
   assert(pkg.scripts?.[script], `missing npm script: ${script}`);
+}
+
+const makePortable = read('scripts/make-portable.mjs');
+const makePortableChecks = [
+  'realesrgan',
+  'vtracer',
+  'ffmpeg-static',
+  'appResourcesDir',
+  'sourceResourcesDir',
+  'copyIfExists'
+];
+for (const needle of makePortableChecks) {
+  assert(makePortable.includes(needle), `missing make-portable marker: ${needle}`);
 }
 
 const rendererDist = path.join(root, 'dist-renderer/index.html');

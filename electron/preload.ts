@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('cloudatlas', {
   openImages: () => ipcRenderer.invoke('file:openImages'),
   openProjectArchive: () => ipcRenderer.invoke('file:openProjectArchive'),
   saveFile: (params: unknown) => ipcRenderer.invoke('file:save', params),
+  saveFileSilent: (params: unknown) => ipcRenderer.invoke('file:saveSilent', params),
   saveAssetFile: (params: unknown) => ipcRenderer.invoke('file:saveAssetFile', params),
   readAssetFile: (params: unknown) => ipcRenderer.invoke('file:readAssetFile', params),
   getAssetInfo: (params: unknown) => ipcRenderer.invoke('file:getAssetInfo', params),

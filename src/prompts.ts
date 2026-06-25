@@ -109,6 +109,34 @@ export const designerTasks = [
   { id: 'patternmaking', label: '制版图' }
 ] as const;
 
+export const designer2Styles = [
+  { id: 'baby_onesie', label: '宝宝连体衣' },
+  { id: 'baby_oblique', label: '宝宝斜襟系带连体衣' },
+  { id: 'baby_bodysuit', label: '宝宝包屁衣' },
+  { id: 'baby_set', label: '宝宝上衣 裤子套装' },
+  { id: 'custom', label: '自定义' }
+] as const;
+
+export const designer2PatternVariants = [
+  { id: 'no_pattern', label: '无图案', process: 'none' },
+  { id: 'allover_print', label: '满印花', process: 'print', desc: '全幅覆盖印花' },
+  { id: 'panel_print', label: '片印花', process: 'print', desc: '局部区域印花' },
+  { id: 'cute_cartoon', label: '可爱卡通印花', process: 'print', desc: '卡通图案印花' },
+  { id: 'animal', label: '动物印花', process: 'print', desc: '动物图案印花' },
+  { id: 'floral', label: '花卉印花', process: 'print', desc: '花卉图案印花' },
+  { id: 'geometric', label: '几何印花', process: 'print', desc: '几何图案印花' },
+  { id: 'letter', label: '字母印花', process: 'print', desc: '字母图案印花' },
+  { id: 'striped', label: '条纹印花', process: 'print', desc: '条纹图案印花' },
+  { id: 'polka_dot', label: '波点印花', process: 'print', desc: '波点图案印花' },
+  { id: 'embroidery_flat', label: '平面绣花', process: 'embroidery', desc: '平面刺绣图案' },
+  { id: 'embroidery_3d', label: '立体绣花', process: 'embroidery', desc: '立体凸起刺绣' },
+  { id: 'embroidery_applique', label: '贴布绣花', process: 'embroidery', desc: '贴布绣图案' },
+  { id: 'appliques_patch', label: '布贴', process: 'appliques', desc: '布艺贴片装饰' },
+  { id: 'appliques_sequins', label: '亮片', process: 'appliques', desc: '亮片装饰' },
+  { id: 'appliques_bow', label: '蝴蝶结', process: 'appliques', desc: '蝴蝶结装饰' },
+  { id: 'custom_pattern', label: '自定义图案', process: 'custom' }
+] as const;
+
 export const posterModes = [
   { id: 'smart', label: '智能海报' },
   { id: 'clone', label: '海报克隆' },
@@ -562,27 +590,99 @@ Pure white background. Pattern pieces drawn with clean thin black technical line
   }
 }
 
+export function buildDesigner2Prompt(args: {
+  ratio: Ratio;
+  similarity: string;
+  style: string;
+  customStyle: string;
+  fabric: string;
+  fabricWeight: string;
+  patternVariant: string;
+  customPattern: string;
+  customPrompt: string;
+}): string {
+  const custom = args.customPrompt.trim() ? `\nAdditional requirements: ${args.customPrompt.trim()}` : '';
+  
+  const styleMap: Record<string, string> = {
+    baby_onesie: 'baby onesie / romper, full body coverage, snap closures at crotch, long sleeves',
+    baby_oblique: 'baby oblique opening onesie with tie closure, traditional Chinese style, wrap front design',
+    baby_bodysuit: 'baby bodysuit / onesie, short or long sleeves, snap crotch, envelope neckline',
+    baby_set: 'baby two-piece set: top and pants, coordinated matching design',
+    custom: args.customStyle.trim() || 'baby garment'
+  };
+  
+  const patternMap: Record<string, string> = {
+    no_pattern: 'no pattern, solid color only',
+    cute_cartoon: 'cute cartoon characters, playful and fun designs',
+    animal: 'animal prints and motifs, like bears, rabbits, elephants',
+    floral: 'floral patterns, small flowers, delicate botanical designs',
+    geometric: 'geometric patterns, circles, triangles, stripes',
+    letter: 'letter/alphabet patterns, cute typography',
+    striped: 'striped patterns, horizontal or vertical stripes',
+    polka_dot: 'polka dot patterns, small or large dots',
+    custom_pattern: args.customPattern.trim() || 'custom pattern design'
+  };
+  
+  const similarityPercent = args.similarity.trim() || '85';
+  const styleDesc = styleMap[args.style] || styleMap.custom;
+  const patternDesc = patternMap[args.patternVariant] || patternMap.custom_pattern;
+  const fabricDesc = args.fabric.trim() ? `Fabric: ${args.fabric.trim()}` : '';
+  const weightDesc = args.fabricWeight.trim() ? `, Fabric weight: ${args.fabricWeight.trim()}g/m²` : '';
+  
+  return `[BABY GARMENT DESIGN TASK]
+Design a baby garment based on the uploaded reference image.
+
+GARMENT STYLE: ${styleDesc}
+${fabricDesc}${weightDesc}
+SIMILARITY CONTROL: Maintain approximately ${similarityPercent}% similarity to the original garment design. Introduce creative variations in the remaining ${100 - Number(similarityPercent)}% of details.
+PATTERN VARIATION: ${patternDesc}
+
+REFERENCE GUIDELINES:
+- Carefully analyze the uploaded reference image for design elements
+- Keep key design features that define the original garment
+- Introduce creative changes in areas like collar, cuffs, pockets, placket, hem, or decorative elements
+- Maintain the overall silhouette and fit of the reference
+- Ensure the design is age-appropriate for babies (0-3 years)
+- Use soft, gentle colors suitable for baby clothing
+
+OUTPUT REQUIREMENTS:
+- Clean professional flat-lay or product photography style
+- White or soft neutral background
+- High-end baby fashion quality
+- No text, no labels, no logo, no watermark
+- Aspect ratio ${args.ratio}
+${custom}`;
+}
+
 export function buildPosterPrompt(args: {
   mode: string;
   ratio: Ratio;
   customPrompt: string;
   holiday?: string;
   language?: string;
+  sellingPoints?: string;
 }): string {
   const custom = args.customPrompt.trim() ? `\nAdditional requirements: ${args.customPrompt.trim()}` : '';
+  const points = (args.sellingPoints || '').trim() ? `\nSelling points to highlight: ${(args.sellingPoints || '').trim()}` : '';
+  const langRule = args.language === 'English' 
+    ? 'English text only' 
+    : args.language === 'Chinese primary + English subtitle'
+    ? 'Chinese text with English subtitles'
+    : 'Chinese text';
+  
   if (args.mode === 'clone') {
     return `You are a world-class fashion brand creative director. Recreate and enhance the reference poster design.
 Analyze reference poster visual DNA: layout structure, grid system, color palette, typography hierarchy, design motifs, decorative elements and mood.
-Integrate uploaded product image(s) into this recreated design. Preserve layout, composition and visual hierarchy from reference, but write new contextual fashion copy. Language: ${args.language || 'Chinese'}. Professional poster quality. Aspect ratio ${args.ratio}.${custom}`;
+Integrate uploaded product image(s) into this recreated design. Preserve layout, composition and visual hierarchy from reference, but write new contextual fashion copy. Language: ${langRule}.${points} Professional poster quality. Aspect ratio ${args.ratio}.${custom}`;
   }
   if (args.mode === 'window') {
     return `[PHYSICAL RETAIL WINDOW DISPLAY DESIGN TASK]
 Design an atmospheric and festive physical store window display for: ${args.holiday || 'seasonal campaign'}.
-Use real purchasable props, professional visual merchandising composition, clear focal point, layered depth, curated holiday color palette and realistic lighting. If product reference provided, showcase it prominently. Include holiday-appropriate Chinese signs inside the scene. Photorealistic frontal or bird's-eye complete window display. Aspect ratio ${args.ratio}.${custom}`;
+Use real purchasable props, professional visual merchandising composition, clear focal point, layered depth, curated holiday color palette and realistic lighting. If product reference provided, showcase it prominently. ${points} Include holiday-appropriate signs inside the scene. ${langRule} on signage. Photorealistic frontal or bird's-eye complete window display. Aspect ratio ${args.ratio}.${custom}`;
   }
-  return `[FASHION COMMERCIAL POSTER DESIGN TASK]
-Create an award-winning fashion campaign poster using the uploaded product image(s) as the visual authority.
-Product must remain recognizable and consistent. Build a professional brand campaign composition with advanced grid, premium typography, strong visual hierarchy, cinematic lighting, high-end background and ecommerce conversion value. The result must not look like amateur collage. Aspect ratio ${args.ratio}.${custom}`;
+  return `[FASHION COMMERCIAL MAIN IMAGE DESIGN TASK]
+Create a professional fashion main image using the uploaded product image(s) as the visual authority.
+Product must remain recognizable and consistent. Build a professional composition with clean grid, premium typography, strong visual hierarchy, cinematic lighting, high-end background and elegant commercial aesthetic. ${points} ${langRule} for all text elements. The result must not look like amateur collage. Aspect ratio ${args.ratio}.${custom}`;
 }
 
 export function buildDetailPagePrompt(args: {
@@ -1932,4 +2032,40 @@ ${screensSummary}
 
 开始分析：
 `.trim();
+}
+
+export function buildRefClothesSwapPrompt(args: {
+  refStrength: string;
+  clothesStrictness: string;
+  customPrompt: string;
+}): string {
+  const basePrompt = `You are a professional e-commerce image editor specializing in clothing replacement and fashion photography. Your task is to replace the clothing in the reference image with the product clothing while maintaining the original composition, pose, scene, and atmosphere.
+
+【Core Requirements】
+- Only reference the composition, pose, scene, and atmosphere from the reference image
+- Replace the clothing with the product clothing from the second image
+- Do NOT copy any brand names, text, logos, or unique patterns from the original image
+- Preserve the shooting angle and commercial feel of the reference image
+- If the product image is a flatlay, accurately reproduce the clothing's silhouette, color, materials, and prints
+- Output must look like a real e-commerce product photo, not a simple collage
+
+【Technical Specifications】
+- Reference strength: ${args.refStrength} - how closely to follow the reference image's composition and atmosphere
+- Clothing strictness: ${args.clothesStrictness} - how strictly to adhere to the product clothing's design
+- Maintain professional lighting and shadows consistent with the reference image
+- Ensure proper fabric texture and material representation
+- Keep natural body proportions and realistic clothing drape
+
+【Quality Standards】
+- High-resolution, professional e-commerce quality
+- Natural lighting and shadows
+- Accurate color reproduction
+- Clean background matching the reference style
+- No visible artifacts or unnatural transitions
+
+${args.customPrompt ? `【Additional Instructions】\n${args.customPrompt}` : ''}
+
+Generate a high-quality e-commerce clothing image that seamlessly integrates the product clothing into the reference scene.`;
+
+  return basePrompt;
 }

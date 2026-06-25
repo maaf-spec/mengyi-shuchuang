@@ -60,6 +60,18 @@ function resourcePath(...parts: string[]): string | null {
   ]);
 }
 
+function resourcePathWithCandidates(...parts: string[]): { path: string | null; candidates: string[] } {
+  const candidates = [
+    path.join(process.resourcesPath || '', ...parts),
+    path.join(originalResourcesDir, ...parts),
+    path.join(workspaceRoot, ...parts)
+  ];
+  return {
+    path: findExistingPath(candidates),
+    candidates
+  };
+}
+
 function appDataPath(...parts: string[]): string {
   const dir = path.join(app.getPath('userData'), ...parts);
   fs.mkdirSync(dir, { recursive: true });
@@ -753,6 +765,32 @@ async function pollVideo(params: any): Promise<any> {
   return { success: false, error: lastError || '视频轮询失败' };
 }
 
+async function saveDataUrlSilent(params: any): Promise<any> {
+  try {
+    const defaultName = params.defaultName || `mengyi_${Date.now()}.${params.format || 'png'}`;
+    const safeName = safeFileName(path.basename(defaultName, path.extname(defaultName)), `asset_${Date.now()}`);
+    const ext = path.extname(defaultName).slice(1) || params.format || 'png';
+    const today = new Date().toISOString().slice(0, 10);
+    const assetDir = appDataPath('local-assets', 'generated', today);
+    const filePath = path.join(assetDir, `${safeName}_${Date.now()}.${ext}`);
+
+    if (params.content) {
+      fs.writeFileSync(filePath, params.content, 'utf8');
+    } else if (/^https?:\/\//i.test(String(params.dataUrl || ''))) {
+      const response = await fetch(String(params.dataUrl));
+      if (!response.ok) throw new Error(`下载远程文件失败：HTTP ${response.status}`);
+      const bytes = Buffer.from(await response.arrayBuffer());
+      fs.writeFileSync(filePath, bytes);
+    } else {
+      const base64 = String(params.dataUrl || '').includes(',') ? String(params.dataUrl || '').split(',')[1] : String(params.dataUrl || '');
+      fs.writeFileSync(filePath, Buffer.from(base64, 'base64'));
+    }
+    return { success: true, path: filePath };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 async function saveDataUrl(params: any): Promise<any> {
   const defaultName = params.defaultName || `mengyi_${Date.now()}.${params.format || 'png'}`;
   const result = await dialog.showSaveDialog({ defaultPath: defaultName });
@@ -1110,55 +1148,117 @@ async function pickVideos(): Promise<any> {
   };
 }
 
-function getRealesrganPaths(): { exe: string | null; models: string | null } {
+function getRealesrganPaths(): { exe: string | null; exeCandidates: string[]; models: string | null; modelsCandidates: string[] } {
+  const exeResult = resourcePathWithCandidates('realesrgan', 'realesrgan-ncnn-vulkan.exe');
+  const modelsResult = resourcePathWithCandidates('realesrgan', 'models');
   return {
-    exe: resourcePath('realesrgan', 'realesrgan-ncnn-vulkan.exe'),
-    models: resourcePath('realesrgan', 'models')
+    exe: exeResult.path,
+    exeCandidates: exeResult.candidates,
+    models: modelsResult.path,
+    modelsCandidates: modelsResult.candidates
   };
 }
 
-function getVtracerPath(): string | null {
-  return resourcePath('vtracer', 'vtracer.exe');
+function getVtracerPath(): { path: string | null; candidates: string[] } {
+  return resourcePathWithCandidates('vtracer', 'vtracer.exe');
 }
 
-function getFfmpegPath(): string | null {
-  return resourcePath('app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg.exe')
-    || resourcePath('ffmpeg-static', 'ffmpeg.exe')
-    || resourcePath('ffmpeg.exe');
+function getFfmpegPath(): { path: string | null; candidates: string[] } {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg.exe'),
+    path.join(process.resourcesPath || '', 'ffmpeg-static', 'ffmpeg.exe'),
+    path.join(process.resourcesPath || '', 'ffmpeg.exe'),
+    path.join(originalResourcesDir, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg.exe'),
+    path.join(originalResourcesDir, 'ffmpeg-static', 'ffmpeg.exe'),
+    path.join(originalResourcesDir, 'ffmpeg.exe'),
+    path.join(workspaceRoot, 'app.asar.unpacked', 'node_modules', 'ffmpeg-static', 'ffmpeg.exe'),
+    path.join(workspaceRoot, 'ffmpeg-static', 'ffmpeg.exe'),
+    path.join(workspaceRoot, 'ffmpeg.exe')
+  ];
+  return {
+    path: findExistingPath(candidates),
+    candidates
+  };
 }
 
 function checkFfmpeg(): any {
-  const exe = getFfmpegPath();
-  return { success: Boolean(exe), available: Boolean(exe), exe };
+  const result = getFfmpegPath();
+  const errors: string[] = [];
+  if (!result.path) {
+    errors.push(`找不到 ffmpeg.exe，检查路径: ${result.candidates.join('; ')}`);
+  }
+  return {
+    success: Boolean(result.path),
+    available: Boolean(result.path),
+    exe: result.path,
+    candidates: result.candidates,
+    error: errors.join('; ') || undefined
+  };
 }
 
 function checkUpscaleEngine(): any {
   const paths = getRealesrganPaths();
-  return { success: Boolean(paths.exe && paths.models), available: Boolean(paths.exe && paths.models), ...paths };
+  const errors: string[] = [];
+  if (!paths.exe) {
+    errors.push(`找不到 realesrgan-ncnn-vulkan.exe，检查路径: ${paths.exeCandidates.join('; ')}`);
+  }
+  if (!paths.models) {
+    errors.push(`找不到 realesrgan models，检查路径: ${paths.modelsCandidates.join('; ')}`);
+  }
+  return {
+    success: Boolean(paths.exe && paths.models),
+    available: Boolean(paths.exe && paths.models),
+    exe: paths.exe,
+    models: paths.models,
+    exeCandidates: paths.exeCandidates,
+    modelsCandidates: paths.modelsCandidates,
+    error: errors.join('; ') || undefined
+  };
 }
 
 function checkVectorizer(): any {
-  const exe = getVtracerPath();
-  return { success: Boolean(exe), available: Boolean(exe), exe };
+  const result = getVtracerPath();
+  const errors: string[] = [];
+  if (!result.path) {
+    errors.push(`找不到 vtracer.exe，检查路径: ${result.candidates.join('; ')}`);
+  }
+  return {
+    success: Boolean(result.path),
+    available: Boolean(result.path),
+    exe: result.path,
+    candidates: result.candidates,
+    error: errors.join('; ') || undefined
+  };
 }
 
 async function upscaleImage(params: any): Promise<any> {
   const paths = getRealesrganPaths();
-  if (!paths.exe || !paths.models) return { success: false, error: '未找到 RealESRGAN 本地引擎或模型目录' };
+  const errors: string[] = [];
+  if (!paths.exe) {
+    errors.push(`找不到 realesrgan-ncnn-vulkan.exe，检查路径: ${paths.exeCandidates.join('; ')}`);
+  }
+  if (!paths.models) {
+    errors.push(`找不到 realesrgan models，检查路径: ${paths.modelsCandidates.join('; ')}`);
+  }
+  if (errors.length > 0) {
+    return { success: false, error: errors.join('; ') };
+  }
   const scale = Number(params.scale || 4);
   const model = params.model || 'realesrgan-x4plus';
   const inputPath = params.path || writeDataUrlToTemp(params.dataUrl, 'png');
   const outputPath = tmpPath('png');
-  await runProcess(paths.exe, ['-i', inputPath, '-o', outputPath, '-n', model, '-s', String(scale), '-m', paths.models], path.dirname(paths.exe));
+  await runProcess(paths.exe!, ['-i', inputPath, '-o', outputPath, '-n', model, '-s', String(scale), '-m', paths.models!], path.dirname(paths.exe!));
   return { success: true, dataUrl: fileToDataUrl(outputPath), path: outputPath };
 }
 
 async function vectorizeToSvg(params: any): Promise<any> {
-  const exe = getVtracerPath();
-  if (!exe) return { success: false, error: '未找到 vtracer 本地矢量化引擎' };
+  const result = getVtracerPath();
+  if (!result.path) {
+    return { success: false, error: `找不到 vtracer.exe，检查路径: ${result.candidates.join('; ')}` };
+  }
   const inputPath = params.path || writeDataUrlToTemp(params.dataUrl, 'png');
   const outputPath = tmpPath('svg');
-  await runProcess(exe, ['--input', inputPath, '--output', outputPath, '--mode', 'spline', '--colormode', 'color'], path.dirname(exe));
+  await runProcess(result.path, ['--input', inputPath, '--output', outputPath, '--mode', 'spline', '--colormode', 'color'], path.dirname(result.path));
   return { success: true, svg: fs.readFileSync(outputPath, 'utf8'), path: outputPath };
 }
 
@@ -1173,15 +1273,17 @@ async function downloadVideo(params: any): Promise<any> {
 }
 
 async function mergeVideos(params: any): Promise<any> {
-  const ffmpeg = getFfmpegPath();
-  if (!ffmpeg) return { success: false, error: '未找到 ffmpeg 本地引擎' };
+  const ffmpegResult = getFfmpegPath();
+  if (!ffmpegResult.path) {
+    return { success: false, error: `找不到 ffmpeg.exe，检查路径: ${ffmpegResult.candidates.join('; ')}` };
+  }
   const files = (params.files || params.paths || []).map((item: any) => typeof item === 'string' ? item : item?.path).filter(Boolean);
   if (files.length < 2) return { success: false, error: '至少需要选择两个视频文件' };
   const listPath = tmpPath('txt');
   const outputPath = tmpPath('mp4');
   const listContent = files.map((filePath: string) => `file '${String(filePath).replace(/'/g, "'\\''")}'`).join('\n');
   fs.writeFileSync(listPath, listContent, 'utf8');
-  await runProcess(ffmpeg, ['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', outputPath], path.dirname(ffmpeg));
+  await runProcess(ffmpegResult.path, ['-y', '-f', 'concat', '-safe', '0', '-i', listPath, '-c', 'copy', outputPath], path.dirname(ffmpegResult.path));
   return { success: true, path: outputPath, dataUrl: fileToDataUrl(outputPath, 'video/mp4') };
 }
 
@@ -1204,6 +1306,7 @@ function registerIpc(): void {
   ipcMain.handle('file:openImages', () => openFiles());
   ipcMain.handle('file:openProjectArchive', () => openProjectArchive());
   ipcMain.handle('file:save', (_event, params) => saveDataUrl(params));
+  ipcMain.handle('file:saveSilent', (_event, params) => saveDataUrlSilent(params));
   ipcMain.handle('file:saveAssetFile', (_event, params) => saveAssetFile(params));
   ipcMain.handle('file:readAssetFile', (_event, params) => readAssetFile(params));
   ipcMain.handle('file:getAssetInfo', (_event, params) => getAssetInfo(params));

@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LayoutPreferences, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask } from './types';
+import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LayoutPreferences, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask, SizeChartColumn, SizeChartRow } from './types';
 import type { DetailPreset } from './prompts';
+import { stripLargeBase64FromGallery, saveImageToFile } from './lib/imageStorage';
 
 const defaultSettings: AppSettings = {
   image: {
@@ -19,7 +20,7 @@ const defaultSettings: AppSettings = {
     baseUrl: '',
     model: 'veo_3_1-fast'
   },
-  imageResolution: '1K',
+  imageResolution: '2K',
   thinkingMode: 'Medium',
   imageConstraints: {
     enabled: true,
@@ -79,6 +80,25 @@ const defaultLayoutPreferences: LayoutPreferences = {
   assetPanelWidth: 360
 };
 
+const defaultSizeColumns: SizeChartColumn[] = [
+  { id: 'size', label: '尺码' },
+  { id: 'length', label: '衣长' },
+  { id: 'bust', label: '胸围' },
+  { id: 'waist', label: '腰围' },
+  { id: 'hip', label: '臀围' },
+  { id: 'sleeve', label: '袖长' },
+  { id: 'shoulder', label: '肩宽' },
+  { id: 'height', label: '适合身高' },
+  { id: 'weight', label: '适合体重' },
+  { id: 'age', label: '月龄/年龄' }
+];
+
+const defaultSizeRows: SizeChartRow[] = [
+  { id: 'row1', values: {} },
+  { id: 'row2', values: {} },
+  { id: 'row3', values: {} }
+];
+
 function normalizeLayoutPreferences(value: Partial<LayoutPreferences> | undefined): LayoutPreferences {
   const width = Number(value?.assetPanelWidth ?? defaultLayoutPreferences.assetPanelWidth);
   return {
@@ -100,9 +120,11 @@ interface AppState {
   productionTasks: ProductionTask[];
   skuProfiles: LocalSkuProfile[];
   channelPlans: ChannelPlan[];
+  sizeColumns: SizeChartColumn[];
+  sizeRows: SizeChartRow[];
   updateSettings: (settings: Partial<AppSettings>) => void;
   updateLayout: (layout: Partial<LayoutPreferences>) => void;
-  addGalleryItem: (item: Omit<GalleryItem, 'id' | 'createdAt'>) => GalleryItem;
+  addGalleryItem: (item: Omit<GalleryItem, 'id' | 'createdAt'>) => Promise<GalleryItem>;
   sendAssetToModule: (targetModule: string, item: GalleryItem) => void;
   consumePendingAssetUses: (targetModule: string) => PendingAssetUse[];
   removeGalleryItem: (itemId: string) => void;
@@ -127,6 +149,8 @@ interface AppState {
   addChannelPlan: (plan: Omit<ChannelPlan, 'id' | 'createdAt' | 'updatedAt'>) => ChannelPlan;
   updateChannelPlan: (planId: string, patch: Partial<Omit<ChannelPlan, 'id' | 'createdAt'>>) => void;
   removeChannelPlan: (planId: string) => void;
+  updateSizeColumns: (columns: SizeChartColumn[]) => void;
+  updateSizeRows: (rows: SizeChartRow[]) => void;
   exportProjectArchive: () => AppProjectArchive;
   importProjectArchive: (archive: AppProjectArchive) => void;
 }
@@ -145,6 +169,8 @@ export const useAppStore = create<AppState>()(
       productionTasks: [] as ProductionTask[],
       skuProfiles: [] as LocalSkuProfile[],
       channelPlans: [] as ChannelPlan[],
+      sizeColumns: defaultSizeColumns,
+      sizeRows: defaultSizeRows,
       updateSettings: (patch) => set((state) => ({
         settings: {
           ...state.settings,
@@ -155,13 +181,32 @@ export const useAppStore = create<AppState>()(
       updateLayout: (patch) => set((state) => ({
         layout: normalizeLayoutPreferences({ ...state.layout, ...patch })
       })),
-      addGalleryItem: (item) => {
+      addGalleryItem: async (item) => {
+        const id = crypto.randomUUID();
+        const createdAt = Date.now();
+        
+        let filePath: string | undefined;
+        let sourceImageFilePath: string | undefined;
+        
+        if (item.dataUrl && item.filename) {
+          const savedPath = await saveImageToFile(item.dataUrl, item.filename);
+          filePath = savedPath || undefined;
+        }
+        
+        if (item.sourceImageDataUrl && item.sourceImageFilename) {
+          const savedPath = await saveImageToFile(item.sourceImageDataUrl, item.sourceImageFilename);
+          sourceImageFilePath = savedPath || undefined;
+        }
+        
         const next: GalleryItem = {
           ...item,
-          id: crypto.randomUUID(),
-          createdAt: Date.now()
+          id,
+          createdAt,
+          filePath: filePath || item.filePath,
+          sourceImageFilePath: sourceImageFilePath || item.sourceImageFilePath
         };
-        set((state) => ({ gallery: [next, ...state.gallery].slice(0, 200) }));
+        
+        set((state) => ({ gallery: [next, ...state.gallery].slice(0, 100) }));
         return next;
       },
       sendAssetToModule: (targetModule, item) => {
@@ -288,6 +333,8 @@ export const useAppStore = create<AppState>()(
       removeChannelPlan: (planId) => set((state) => ({
         channelPlans: state.channelPlans.filter((plan) => plan.id !== planId)
       })),
+      updateSizeColumns: (columns) => set({ sizeColumns: columns }),
+      updateSizeRows: (rows) => set({ sizeRows: rows }),
       exportProjectArchive: (): AppProjectArchive => {
         const state = get();
         return {
@@ -310,7 +357,7 @@ export const useAppStore = create<AppState>()(
           ...(archive.settings || {}),
           imageConstraints: normalizeImageConstraints(archive.settings?.imageConstraints)
         },
-        gallery: Array.isArray(archive.gallery) ? archive.gallery.slice(0, 200) : [],
+        gallery: Array.isArray(archive.gallery) ? archive.gallery.slice(0, 50) : [],
         customDetailPresets: Array.isArray(archive.customDetailPresets) ? archive.customDetailPresets.slice(0, 30) : [],
         modelProfiles: [
           ...builtInModelProfiles,
@@ -323,7 +370,15 @@ export const useAppStore = create<AppState>()(
         channelPlans: Array.isArray(archive.channelPlans) ? archive.channelPlans.slice(0, 160) : []
       }))
     }),
-    { name: 'cloudatlas-business-lite' }
+    { 
+      name: 'cloudatlas-business-lite',
+      serialize: (state: AppState) => {
+        return JSON.stringify({
+          ...state,
+          gallery: stripLargeBase64FromGallery(state.gallery)
+        });
+      }
+    } as any
   )
 );
 

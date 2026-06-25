@@ -82,6 +82,7 @@ export interface GalleryItem {
   moduleName: string;
   filename: string;
   dataUrl?: string;
+  filePath?: string;
   text?: string;
   prompt: string;
   favorite?: boolean;
@@ -91,6 +92,10 @@ export interface GalleryItem {
   height?: number;
   targetSize?: string;
   targetResolution?: AppSettings['imageResolution'];
+  sourceImageDataUrl?: string;
+  sourceImageFilename?: string;
+  sourceImageLabel?: string;
+  sourceImageFilePath?: string;
   createdAt: number;
 }
 
@@ -220,6 +225,11 @@ export interface CloudAtlasApi {
   openImages(): Promise<{ success: boolean; cancelled?: boolean; files?: UploadedImage[]; error?: string }>;
   openProjectArchive(): Promise<{ success: boolean; cancelled?: boolean; filename?: string; content?: string; error?: string }>;
   saveFile(params: unknown): Promise<{ success: boolean; cancelled?: boolean; path?: string; error?: string }>;
+  saveFileSilent?(params: { dataUrl?: string; defaultName?: string; format?: string; content?: string }): Promise<{ success: boolean; path?: string; error?: string }>;
+  saveAssetFile(params: unknown): Promise<any>;
+  readAssetFile(params: { filePath?: string; path?: string; mimeType?: string }): Promise<{ success: boolean; dataUrl?: string; error?: string }>;
+  getAssetInfo(params: { filePath?: string; path?: string; mimeType?: string }): Promise<any>;
+  migrateAssetFiles(params: unknown): Promise<any>;
   exportAssetPack(params: unknown): Promise<{ success: boolean; cancelled?: boolean; path?: string; count?: number; error?: string }>;
   exportPsdAsset(params: unknown): Promise<{ success: boolean; cancelled?: boolean; path?: string; layers?: number; error?: string }>;
   downloadVideo(params: unknown): Promise<{ success: boolean; path?: string; dataUrl?: string; error?: string }>;
