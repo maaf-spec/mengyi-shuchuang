@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const root = process.cwd();
+const rootPackage = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const outRoot = path.join(root, 'dist-portable-new');
 const now = new Date();
 const appName = `MengYi-ShuChuang-${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}-${String(now.getMinutes()).padStart(2,'0')}-${String(now.getSeconds()).padStart(2,'0')}`;
@@ -70,7 +71,7 @@ fs.writeFileSync(
   path.join(electronAppDir, 'package.json'),
   JSON.stringify({
     name: 'mengyi-shuchuang-test',
-    version: '0.1.0',
+    version: rootPackage.version,
     type: 'module',
     main: 'dist-electron/main.js'
   }, null, 2),

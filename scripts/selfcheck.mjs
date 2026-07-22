@@ -9,7 +9,8 @@ const requiredFiles = [
   'src/main.tsx',
   'src/babyWorkbench.ts',
   'src/prompts.ts',
-  'src/store.ts',
+  'src/prompts/catalog.ts',
+  'src/store/index.ts',
   'src/types.ts',
   'src/styles.css',
   'scripts/make-portable.mjs',
@@ -351,7 +352,7 @@ for (const file of requiredFiles) {
   assert(fs.existsSync(path.join(root, file)), `missing file: ${file}`);
 }
 
-const prompts = read('src/prompts.ts');
+const prompts = `${read('src/prompts.ts')}\n${readTree('src/prompts')}`;
 for (const needle of promptChecks) {
   assert(prompts.includes(needle), `missing prompt marker: ${needle}`);
 }
@@ -390,7 +391,7 @@ for (const needle of ['ensureCloudAtlasRuntime', 'createPreviewFallback', 'hasNa
   assert(client.includes(needle), `missing client runtime marker: ${needle}`);
 }
 
-const store = read('src/store.ts');
+const store = readTree('src/store');
 for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'width', 'height', 'targetSize', 'layout', 'updateLayout', 'normalizeLayoutPreferences', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive']) {
   assert(store.includes(needle), `missing store marker: ${needle}`);
 }

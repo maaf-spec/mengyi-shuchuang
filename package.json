@@ -1,6 +1,6 @@
 {
   "name": "mengyi-shuchuang",
-  "version": "0.1.0",
+  "version": "0.2.0-local.0",
   "private": true,
   "description": "0-3岁宝宝服饰电商 AI 生产工作台。",
   "main": "dist-electron/main.js",
@@ -16,22 +16,26 @@
     "make:portable": "node scripts/make-portable.mjs"
   },
   "dependencies": {
-    "@vitejs/plugin-react": "latest",
-    "ag-psd": "^30.1.1",
-    "electron": "latest",
-    "lucide-react": "latest",
-    "react": "latest",
-    "react-dom": "latest",
-    "typescript": "latest",
-    "vite": "latest",
-    "zustand": "latest"
+    "@vitejs/plugin-react": "6.0.2",
+    "ag-psd": "30.1.1",
+    "electron": "42.4.1",
+    "ffmpeg-static": "5.3.0",
+    "lucide-react": "1.18.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "typescript": "6.0.3",
+    "vite": "8.0.16",
+    "zustand": "5.0.14"
   },
   "devDependencies": {
-    "@types/node": "latest",
-    "@types/react": "latest",
-    "@types/react-dom": "latest",
-    "concurrently": "latest",
-    "cross-env": "latest",
-    "wait-on": "latest"
+    "@types/node": "25.9.3",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "concurrently": "9.2.4",
+    "cross-env": "10.1.0",
+    "wait-on": "9.1.0"
+  },
+  "overrides": {
+    "undici": "7.28.0"
   }
 }
