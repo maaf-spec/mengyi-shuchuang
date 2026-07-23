@@ -30,7 +30,7 @@ export const defaultSettings: AppSettings = {
     lockPattern: true,
     lockConstruction: true,
     cleanCommercial: true,
-    babySafety: false,
+    babySafety: true,
     qualityReport: true,
     extraNegative: ''
   }
@@ -45,7 +45,7 @@ export function normalizeImageConstraints(
     lockPattern: value?.lockPattern ?? true,
     lockConstruction: value?.lockConstruction ?? true,
     cleanCommercial: value?.cleanCommercial ?? true,
-    babySafety: value?.babySafety ?? false,
+    babySafety: value?.babySafety ?? true,
     qualityReport: value?.qualityReport ?? true,
     extraNegative: value?.extraNegative ?? ''
   };
@@ -54,25 +54,25 @@ export function normalizeImageConstraints(
 export const builtInModelProfiles: LocalModelProfile[] = [
   {
     id: 'builtin_clean_asian_ecom',
-    name: '亚洲电商自然模特',
-    modelProfile: '年轻自然亚洲服装模特，五官干净，身材比例真实，站姿自然，适合电商主图和详情页展示。',
-    fitText: '保持参考商品原本版型，不要过度收腰或拉长；肩线、衣长、袖长、腰线和下摆宽度按商品真实穿着效果呈现。',
+    name: '新生儿柔和棚拍',
+    modelProfile: '0-6月龄亚洲宝宝，体型与头身比例符合月龄，采用平躺、趴卧或监护人安全托扶姿势，表情自然，适合连体衣、包屁衣和贴身衣展示。',
+    fitText: '保持参考商品原本版型和松量；领口、袖口、裆扣、包边、衣长和面料纹理必须准确，不让宝宝站立，不成人化，不使用不安全道具。',
     builtin: true,
     createdAt: 1
   },
   {
     id: 'builtin_editorial_tall',
-    name: '高挑杂志感模特',
-    modelProfile: '高挑时装模特，肩颈线清晰，姿态克制高级，表情冷静，适合杂志大片、海报和品牌视觉。',
-    fitText: '允许轻微强化垂坠和线条感，但不能改变服装品类、长度、松紧和关键结构；保持面料真实重量。',
+    name: '爬坐期自然宝宝',
+    modelProfile: '6-18月龄亚洲宝宝，头身比例、四肢长度和动作符合爬坐期，表情自然柔和，采用坐姿、爬行或安全扶站姿势，适合居家与影棚电商展示。',
+    fitText: '服装应柔软舒适并保留真实活动余量；肩线、衣长、袖长、腰头、裆部开合和图案位置不能改变，不拉长四肢，不生成成人姿态。',
     builtin: true,
     createdAt: 2
   },
   {
     id: 'builtin_relaxed_street',
-    name: '松弛街拍模特',
-    modelProfile: '真实街拍服装模特，动作松弛，身体比例自然，表情轻松，适合通勤、校园、户外和生活方式场景。',
-    fitText: '行走或风吹只允许自然轻微摆动；裙摆、裤长、袖口、腰线和宽松量必须稳定，不能被动作改成另一种版型。',
+    name: '学步期活力宝宝',
+    modelProfile: '18-36月龄亚洲幼儿，身体比例和步态符合学步期，表情轻松自然，采用慢走、玩耍或亲子陪伴场景，适合公园、社区和生活方式展示。',
+    fitText: '动作只允许自然活动，不改变服装颜色、版型、裤长、袖口、腰头和宽松量；避免危险奔跑、攀爬、尖锐道具和成人化造型。',
     builtin: true,
     createdAt: 3
   }
@@ -87,9 +87,9 @@ export const defaultLayoutPreferences: LayoutPreferences = {
 export const defaultSizeColumns: SizeChartColumn[] = [
   { id: 'size', label: '尺码' },
   { id: 'length', label: '衣长' },
-  { id: 'bust', label: '胸围' },
-  { id: 'waist', label: '腰围' },
-  { id: 'hip', label: '臀围' },
+  { id: 'bust', label: '胸宽/胸围' },
+  { id: 'waist', label: '腰头平量' },
+  { id: 'hip', label: '臀围/裆宽' },
   { id: 'sleeve', label: '袖长' },
   { id: 'shoulder', label: '肩宽' },
   { id: 'height', label: '适合身高' },
@@ -111,4 +111,3 @@ export function normalizeLayoutPreferences(value: Partial<LayoutPreferences> | u
     assetPanelWidth: Math.min(620, Math.max(280, Number.isFinite(width) ? width : defaultLayoutPreferences.assetPanelWidth))
   };
 }
-

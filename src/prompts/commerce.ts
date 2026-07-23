@@ -12,7 +12,7 @@ export const babyAgeSizePresets = [
   { id: '3-6m', label: '3-6个月 / 59-66cm', size: '59/66', focus: '抱睡活动、肩扣/裆扣便利、安全无硬物' },
   { id: '6-12m', label: '6-12个月 / 66-80cm', size: '66/73/80', focus: '爬行耐磨、活动余量、袖口裤口稳定' },
   { id: '12-24m', label: '12-24个月 / 80-90cm', size: '80/90', focus: '学步活动、耐脏好洗、穿脱效率' },
-  { id: '2-4y', label: '2-4岁 / 90-110cm', size: '90/100/110', focus: '幼儿园通勤、运动余量、可机洗耐穿' }
+  { id: '2-3y', label: '2-3岁 / 90-100cm', size: '90/100', focus: '幼儿园活动、运动余量、穿脱练习、日常耐穿' }
 ] as const;
 
 export const babyFabricSellingPoints = [

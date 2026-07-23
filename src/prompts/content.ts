@@ -47,46 +47,46 @@ export interface PlanningPreset {
 export const planningPresets: PlanningPreset[] = [
   {
     id: 'boho_minimal',
-    name: '极简波西米亚',
-    overallStyle: '米色暖棕、波西米亚、大地色系、自然简约、生活方式视觉',
-    suitableCategories: '连衣裙、外套、配饰、生活方式品牌、女装春夏',
+    name: '宝宝自然原野',
+    overallStyle: '米色暖棕、自然棉麻、大地色系、柔和简约、亲子生活视觉',
+    suitableCategories: '连体衣、爬服、针织开衫、宝宝外套、亲子生活系列',
     screenCount: 12,
     colorPalette: '米白、暖棕、焦糖、橄榄绿、深棕',
-    suggestedRefInfo: '品牌主视觉、产品系列图、模特外景图、灵感情绪板',
+    suggestedRefInfo: '品牌主视觉、产品系列图、宝宝安全外景图、面料细节和灵感情绪板',
     screens: [
-      { index: 1, label: '封面 - 品牌主视觉', style: '大气首图，品牌调性强烈，留白优雅', design: '大标题居中，子标题小号，简洁大气', copywriting: '品牌名 + 季节系列名 + 年份 + 一句核心理念', layout: '全幅背景图，文字叠加居中', displayType: 'model', generationPrompt: 'Editorial fashion brand overview slide. Warm earthy tones: cream, brown, tan. Main: full-bleed lifestyle/model photograph, bohemian outdoor aesthetic, natural light. Overlaid text: brand name large centered, collection season small subtitle. Minimal premium typography. Aspect 16:9.' },
-      { index: 2, label: '流行趋势 - 大盘分析', style: '数据可视化，信息图表，专业感', design: '趋势图 + 文字分析，色彩饱和度中等', copywriting: '2025 流行趋势分析：波西米亚复兴、大地色回归、手工质感', layout: '左侧趋势图表，右侧文字分析', displayType: 'graphic', generationPrompt: 'Fashion trend analysis slide. Bohemian minimalist aesthetic. LEFT: simple trend direction infographic/chart. RIGHT: trend text analysis in Chinese. Heading: 2025趋势: 极简波西米亚. Include 3-4 bullet points. Earth tone palette, clean typography. Aspect 16:9.' },
+      { index: 1, label: '封面 - 品牌主视觉', style: '柔和首图，宝宝品牌调性明确，留白舒适', design: '大标题居中，子标题小号，简洁温暖', copywriting: '品牌名 + 宝宝成长系列名 + 季节 + 一句核心理念', layout: '全幅宝宝/产品背景图，文字叠加居中', displayType: 'model', generationPrompt: 'Baby apparel brand overview slide for ages 0-3. Warm earthy tones: cream, brown, tan. Main: full-bleed age-appropriate baby/toddler lifestyle photograph in a safe natural setting. Overlaid Chinese brand name centered and collection subtitle. Soft premium typography. Aspect 16:9.' },
+      { index: 2, label: '流行趋势 - 宝宝服饰分析', style: '数据可视化，信息图表，专业感', design: '趋势图 + 文字分析，色彩柔和', copywriting: '宝宝服饰趋势：自然大地色、柔软肌理、成长场景、方便穿脱', layout: '左侧趋势图表，右侧文字分析', displayType: 'graphic', generationPrompt: '0-3 baby apparel trend analysis slide. Left: simple trend infographic. Right: Chinese analysis for natural earth colors, soft tactile texture, growth-stage scenes and easy dressing. Clean warm typography. Aspect 16:9.' },
       { index: 3, label: '品牌定位 - 核心理念', style: '品牌故事性，情感共鸣，文字为主', design: '一句核心话 + 3 段品牌价值观', copywriting: '品牌核心理念 + 目标消费者画像 + 设计哲学', layout: '上方大号核心话，下方三栏价值观卡片', displayType: 'graphic', generationPrompt: 'Brand positioning slide. TOP: large quotation mark plus Chinese brand philosophy statement. BELOW: 3-column value cards, each with simple icon, heading and two-line description. Earth tones, clean design, premium presentation. Aspect 16:9.' },
       { index: 4, label: '色彩企划 - 主色调板', style: '色彩系统可视化，时尚感强', design: '主色板色块 + 配色说明', copywriting: '主色调命名：奶白、焦糖、橄榄、深棕 + 使用说明', layout: '色块横排，各带色名和色彩说明', displayType: 'graphic', generationPrompt: 'Color palette planning slide. 5-6 color swatches in horizontal or brick layout: cream/off-white, warm tan, caramel brown, olive green, dark brown. Each swatch labeled with Chinese color name plus usage note. Elegant minimal presentation. Aspect 16:9.' },
-      { index: 5, label: '面料企划 - 材质说明', style: '面料实物感，质感强调', design: '面料实物图 + 材质名 + 特点描述', copywriting: '主要面料：亚麻、棉麻混纺、手工编织，各自特点', layout: '3-4 个面料图卡横排，各带说明文字', displayType: 'graphic', generationPrompt: 'Fabric planning slide. 3-4 fabric texture close-up photos in clean grid. Under each: fabric name in Chinese plus key characteristics. Linen, cotton-linen blend, hand-woven textures. Natural tactile feeling, earth tone palette. Aspect 16:9.' },
-      { index: 6, label: '款式企划 - 上装系列', style: '产品展示清晰，正视图标准', design: '白底产品图，款式名 + 核心描述', copywriting: '3-4 款上装展示，各带简短描述', layout: '3 列产品图网格，各带款式名称标注', displayType: 'product', generationPrompt: 'Product lineup slide for tops collection. White or cream background. 3-4 top garment photos in clean grid layout, same reference product style. Under each: Chinese product name plus brief description. Professional product catalog aesthetic. Aspect 16:9.' },
-      { index: 7, label: '款式企划 - 下装系列', style: '产品展示清晰，正视图标准', design: '白底产品图，款式名 + 核心描述', copywriting: '3-4 款下装展示，各带简短描述', layout: '3 列产品图网格，各带款式名称标注', displayType: 'product', generationPrompt: 'Product lineup slide for bottoms and skirts collection. White or cream background. 3-4 bottom garment photos in clean grid. Under each: Chinese product name. Earth tones consistent with the brand. Aspect 16:9.' },
-      { index: 8, label: '搭配企划 - Look 展示', style: '穿搭情景化，生活方式感', design: '模特穿搭实拍，情景化场景', copywriting: 'Look 1 / Look 2 / Look 3 搭配方案说明', layout: '3 张 Look 图并排，各带搭配单品说明', displayType: 'model', generationPrompt: 'Complete looks slide. Three model outfits side by side, each showing a complete styled look with the reference product as centrepiece. Bohemian outdoor settings, warm natural light. Caption under each: Look 1 plus styling notes in Chinese. Aspect 16:9.' },
-      { index: 9, label: '视觉灵感 - 情绪板', style: '创意拼贴，灵感氛围感强', design: '多张灵感图拼贴，氛围统一', copywriting: '视觉灵感来源：自然、旅行、手工艺', layout: '6-9 张图片拼贴网格，密度适中', displayType: 'graphic', generationPrompt: 'Mood board slide. 6-9 image collage: desert landscape, natural textiles, bohemian jewelry, earthy pottery, outdoor lifestyle photography. All warm earth tones, consistent aesthetic. Organic collage layout. Aspect 16:9.' },
+      { index: 5, label: '面料企划 - 亲肤材质', style: '面料实物感，柔软质感强调', design: '面料实物图 + 材质名 + 待确认说明', copywriting: '棉、纱布、罗纹、针织等面料的触感和季节建议', layout: '3-4 个面料图卡横排，各带说明文字', displayType: 'graphic', generationPrompt: 'Baby apparel fabric planning slide. 3-4 fabric texture close-ups in a clean grid: cotton, gauze, rib knit and soft knit. Chinese labels for touch, season and care, with unverified claims marked pending. Warm natural palette. Aspect 16:9.' },
+      { index: 6, label: '款式企划 - 连体/上装系列', style: '产品展示清晰，正视图标准', design: '白底产品图，款式名 + 月龄建议', copywriting: '3-4 款连体衣、爬服或宝宝上装', layout: '3 列产品图网格，各带款式和月龄标注', displayType: 'product', generationPrompt: 'Product lineup slide for 0-3 baby bodysuits, rompers and tops. White or cream background. 3-4 flat-lay products in a clean grid with Chinese product and age-range labels. Aspect 16:9.' },
+      { index: 7, label: '款式企划 - 套装/外出系列', style: '产品展示清晰，正视图标准', design: '白底产品图，款式名 + 场景描述', copywriting: '3-4 款宝宝套装、裤装或外出服', layout: '3 列产品图网格，各带款式名称标注', displayType: 'product', generationPrompt: 'Product lineup slide for 0-3 baby sets, pants and outerwear. White or cream background. 3-4 flat-lay products in a clean grid with Chinese labels. Soft earth-tone baby brand aesthetic. Aspect 16:9.' },
+      { index: 8, label: '场景企划 - 成长阶段展示', style: '穿着情景化，真实亲子生活感', design: '宝宝安全穿着实拍，按月龄场景区分', copywriting: '居家 / 爬行 / 学步 / 亲子出行搭配说明', layout: '3 张场景图并排，各带月龄与单品说明', displayType: 'model', generationPrompt: 'Baby growth-scene slide. Three age-appropriate baby/toddler images side by side: safe home sitting, crawling/play and parent-child outing. Same product series, natural light, no adult poses or unsafe props. Chinese captions. Aspect 16:9.' },
+      { index: 9, label: '视觉灵感 - 宝宝情绪板', style: '创意拼贴，柔和成长氛围', design: '多张自然材质与亲子场景图拼贴', copywriting: '视觉灵感：自然、柔软织物、亲子陪伴、成长记录', layout: '6-9 张图片拼贴网格，密度适中', displayType: 'graphic', generationPrompt: 'Baby apparel mood board. 6-9 image collage: soft natural textiles, warm nursery daylight, flat park lawn, rounded wooden furniture, parent-child moments and earthy pottery placed away from children. No jewelry or tiny detachable props. Aspect 16:9.' },
       { index: 10, label: '渠道策略 - 销售规划', style: '商业数据感，专业可信', design: '渠道图标 + 销售比例说明', copywriting: '主要销售渠道：天猫、淘宝、小红书、私域占比', layout: '饼图或条形图 + 各渠道说明文字', displayType: 'graphic', generationPrompt: 'Sales channel strategy slide. Simple pie chart or bar chart showing channel distribution: 天猫旗舰店, 淘宝, 小红书, 私域微信. Each channel with percentage and brief strategy note. Earth tone chart colors, clean professional layout. Aspect 16:9.' },
       { index: 11, label: '营销策略 - 推广计划', style: '营销创意，分层策略', design: '阶段时间线 + 策略说明', copywriting: '新品发布、KOL 合作、节日大促、复购维护计划', layout: '时间线横轴，各阶段策略标注', displayType: 'graphic', generationPrompt: 'Marketing strategy slide. Horizontal timeline showing campaign phases: 新品发布期, KOL种草期, 大促爆发期, 复购维护期. Each phase with key tactics noted. Minimal clean design, warm colors. Aspect 16:9.' },
-      { index: 12, label: '总结 - 品牌收尾', style: '品牌感强收尾，有力量感', design: '核心信息重申，品牌视觉再现', copywriting: '核心卖点 3 条总结 + 品牌愿景一句话', layout: '大背景图，品牌核心信息叠加', displayType: 'model', generationPrompt: 'Closing summary slide. Large full-bleed brand lifestyle photograph with warm bohemian outdoor scene and model/product. Overlay: three key selling points in Chinese, large brand tagline. Professional grand finale feeling, earth tones. Aspect 16:9.' }
+      { index: 12, label: '总结 - 品牌收尾', style: '宝宝品牌温暖收尾', design: '核心信息重申，品牌视觉再现', copywriting: '柔软、真实、安全表达 3 条总结 + 品牌愿景', layout: '大背景图，品牌核心信息叠加', displayType: 'model', generationPrompt: 'Closing baby apparel brand slide. Large warm parent-child lifestyle image with an age-appropriate baby/toddler and the exact product. Overlay three Chinese value points and brand tagline. No medical or absolute safety claims. Aspect 16:9.' }
     ]
   },
   {
-    id: 'urban_commute',
-    name: '都市通勤轻奢',
-    overallStyle: '冷静灰白、城市建筑、利落线条、通勤女装、轻奢商务感',
-    suitableCategories: '西装、衬衫、半裙、风衣、通勤套装、职业女装',
+    id: 'baby_city_outing',
+    name: '宝宝城市轻出行',
+    overallStyle: '柔和灰白、亲子建筑空间、清爽线条、宝宝外出服、品质生活感',
+    suitableCategories: '宝宝夹克、针织开衫、卫衣、运动套装、轻薄外套',
     screenCount: 10,
     colorPalette: '雾灰、象牙白、深海军蓝、银灰、黑色',
-    suggestedRefInfo: '通勤场景、产品正反面、面料细节、品牌调性参考',
+    suggestedRefInfo: '亲子出行场景、产品正反面、面料细节、月龄尺码和品牌调性参考',
     screens: [
-      { index: 1, label: '封面 - 都市主视觉', style: '冷静高级，建筑线条强', design: '全幅城市背景，居中品牌标题', copywriting: '品牌名 + 都市通勤系列 + 核心主张', layout: '模特全身图与建筑纵深结合', displayType: 'model', generationPrompt: 'Urban commute fashion planning cover slide. Full-bleed city architecture background, realistic model wearing refined commute outfit. Large centered Chinese title, small collection subtitle. Cool grey, ivory white, navy and black palette. Premium business fashion mood. Aspect 16:9.' },
-      { index: 2, label: '人群洞察 - 通勤女性', style: '理性数据，简洁信息', design: '用户画像卡片 + 场景图标', copywriting: '核心人群、穿着场景、购买动机', layout: '三栏用户画像 + 底部关键词', displayType: 'graphic', generationPrompt: 'Target consumer insight slide for urban professional women. Three clean persona cards with Chinese headings, small icons and short copy. Minimal grid, cool neutral palette, refined typography. Aspect 16:9.' },
-      { index: 3, label: '趋势方向 - 利落廓形', style: '趋势板，结构感强', design: '廓形示意 + 趋势关键词', copywriting: '利落肩线、窄长比例、轻量层次', layout: '左侧服装廓形图，右侧趋势说明', displayType: 'graphic', generationPrompt: 'Trend direction slide: sharp tailoring and clean commute silhouettes. Left side: silhouette sketches or product photos. Right side: Chinese trend keywords and short analysis. Cool grey palette, precise grid. Aspect 16:9.' },
-      { index: 4, label: '色彩系统 - 冷静中性色', style: '高级色卡，商务感', design: '大色块 + 使用场景说明', copywriting: '主色、辅助色、点缀色与使用比例', layout: '横向色卡 + 场景说明', displayType: 'graphic', generationPrompt: 'Color system slide for premium commute fashion. Large horizontal swatches: fog grey, ivory, navy, silver grey, black. Each with Chinese label and usage ratio. Elegant business presentation. Aspect 16:9.' },
-      { index: 5, label: '核心单品 - 西装外套', style: '产品主推，轮廓清晰', design: '白底产品图 + 细节标注', copywriting: '肩线、腰线、面料、通勤场景', layout: '产品大图 + 右侧卖点标注', displayType: 'product', generationPrompt: 'Core product slide: tailored blazer. Large clean product photo on white/grey background, right side with Chinese feature callouts for shoulder line, waist shaping, fabric texture and commute usage. Aspect 16:9.' },
-      { index: 6, label: '搭配组合 - 一衣多穿', style: '实用搭配，转化导向', design: '3 套搭配并列', copywriting: '会议、通勤、周末轻商务', layout: '三列 look 展示 + 搭配说明', displayType: 'model', generationPrompt: 'Styling combination slide. Three model looks side by side: meeting, commute, weekend smart casual. Same product series language, cool city background, Chinese captions under each look. Aspect 16:9.' },
-      { index: 7, label: '面料企划 - 舒适挺括', style: '材质理性，品质感', design: '面料特写 + 性能说明', copywriting: '垂感、抗皱、亲肤、易打理', layout: '面料细节图卡 + 文字说明', displayType: 'graphic', generationPrompt: 'Fabric planning slide for commute wear. Close-up fabric texture cards with Chinese notes: drape, wrinkle resistance, skin-friendly touch, easy care. Cool neutral professional layout. Aspect 16:9.' },
-      { index: 8, label: '视觉拍摄 - 城市场景', style: '外景实拍，真实高级', design: '场景照片 + 镜头规范', copywriting: '办公楼、街区、咖啡、地铁口', layout: '场景网格 + 拍摄说明', displayType: 'graphic', generationPrompt: 'Visual shooting direction slide. Grid of city scene references: office building, clean street, cafe, subway entrance. Chinese notes for lighting, framing and model pose. Premium urban fashion mood. Aspect 16:9.' },
+      { index: 1, label: '封面 - 亲子城市主视觉', style: '清爽高级，空间线条柔和', design: '全幅亲子空间背景，居中品牌标题', copywriting: '品牌名 + 宝宝轻出行系列 + 核心主张', layout: '宝宝安全全身图与空间纵深结合', displayType: 'model', generationPrompt: 'Baby city-outing collection cover for ages 0-3. Full-bleed safe parent-child community or family lifestyle space, realistic age-appropriate toddler wearing the exact outfit. Soft grey, ivory, navy palette and centered Chinese title. Aspect 16:9.' },
+      { index: 2, label: '人群洞察 - 宝宝家庭', style: '理性数据，简洁信息', design: '家庭画像卡片 + 月龄场景图标', copywriting: '新生儿、爬行期、学步期家庭的穿着场景和购买关注', layout: '三栏家庭画像 + 底部关键词', displayType: 'graphic', generationPrompt: 'Target family insight slide for a 0-3 baby apparel brand. Three clean Chinese persona cards: newborn family, crawling-stage family and toddler-outing family. Include scene, concern and buying motivation. Aspect 16:9.' },
+      { index: 3, label: '趋势方向 - 舒适活动量', style: '趋势板，柔和结构感', design: '宝宝廓形示意 + 趋势关键词', copywriting: '宽松活动量、柔软包边、易穿脱、分层搭配', layout: '左侧宝宝服饰廓形图，右侧趋势说明', displayType: 'graphic', generationPrompt: 'Baby apparel trend direction slide: comfortable volume, soft binding, easy dressing and layered outfit. Left: baby garment silhouettes; right: Chinese trend keywords. Cool soft palette. Aspect 16:9.' },
+      { index: 4, label: '色彩系统 - 柔和中性色', style: '高级宝宝色卡，清爽温和', design: '大色块 + 月龄场景说明', copywriting: '主色、辅助色、点缀色与使用比例', layout: '横向色卡 + 场景说明', displayType: 'graphic', generationPrompt: 'Premium baby apparel color system slide. Large swatches: fog grey, ivory, soft navy, pale blue and warm beige. Chinese labels and usage ratios. Gentle clean presentation. Aspect 16:9.' },
+      { index: 5, label: '核心单品 - 宝宝轻外套', style: '产品主推，轮廓清晰', design: '白底产品图 + 安全细节标注', copywriting: '领口、袖口、开合、面料、活动余量', layout: '产品大图 + 右侧卖点标注', displayType: 'product', generationPrompt: 'Core baby outerwear slide. Large clean flat-lay product on white/grey background. Chinese callouts for collar, cuff, closure, fabric and movement allowance. No long loose cords or unsafe trims. Aspect 16:9.' },
+      { index: 6, label: '搭配组合 - 多场景穿着', style: '实用搭配，转化导向', design: '3 套宝宝搭配并列', copywriting: '居家、亲子出行、周末公园', layout: '三列宝宝场景展示 + 搭配说明', displayType: 'model', generationPrompt: 'Three baby/toddler outfit scenes side by side: home, parent-child outing and safe weekend park. Same product series, age-appropriate poses, soft city background and Chinese captions. Aspect 16:9.' },
+      { index: 7, label: '面料企划 - 柔软易打理', style: '材质理性，可信表达', design: '面料特写 + 可确认信息', copywriting: '触感观感、透气/保暖场景、洗护提示，未证实项待确认', layout: '面料细节图卡 + 文字说明', displayType: 'graphic', generationPrompt: 'Baby apparel fabric planning slide. Close-up texture cards with Chinese notes for visible softness, seasonal use and care. Mark unverified fiber or functional claims as pending confirmation. Aspect 16:9.' },
+      { index: 8, label: '视觉拍摄 - 亲子出行', style: '外景实拍，真实柔和', design: '安全场景照片 + 镜头规范', copywriting: '社区庭院、亲子空间、公园草地、家庭度假', layout: '场景网格 + 月龄动作和安全说明', displayType: 'graphic', generationPrompt: 'Visual direction slide for baby apparel. Grid of safe family scenes: community courtyard, parent-child space, flat park lawn and family resort garden. Chinese notes for soft light, low camera, age-appropriate pose and guardian support. Aspect 16:9.' },
       { index: 9, label: '内容节奏 - 上新推广', style: '营销日历，执行感强', design: '时间轴 + 渠道动作', copywriting: '预热、首发、种草、复购', layout: '横向时间轴 + 渠道标签', displayType: 'graphic', generationPrompt: 'Launch content calendar slide. Horizontal timeline with phases: 预热, 首发, 种草, 复购. Include channel labels: 小红书, 抖音, 天猫, 私域. Clean business presentation, cool neutral colors. Aspect 16:9.' },
-      { index: 10, label: '总结 - 系列价值', style: '收束清晰，品牌感', design: '主视觉 + 三条价值总结', copywriting: '利落、舒适、高级、可持续复购', layout: '左侧主视觉，右侧总结', displayType: 'model', generationPrompt: 'Closing slide for urban commute collection. Left: polished model image in city setting. Right: three Chinese value statements with clean typography. Premium understated business fashion mood. Aspect 16:9.' }
+      { index: 10, label: '总结 - 系列价值', style: '收束清晰，宝宝品牌感', design: '主视觉 + 三条价值总结', copywriting: '真实、舒适、易活动、方便穿脱', layout: '左侧宝宝主视觉，右侧总结', displayType: 'model', generationPrompt: 'Closing slide for a baby city-outing collection. Left: age-appropriate toddler in a safe family city setting. Right: three Chinese value statements for realism, comfort and easy movement. Aspect 16:9.' }
     ]
   }
 ];
@@ -120,11 +120,11 @@ export function buildCopywritingPrompt(args: {
   const platform = args.platform.trim() || '电商平台';
   const tone = args.tone.trim() || '专业、准确、有转化力';
   const custom = args.customPrompt.trim() ? `\n额外要求：${args.customPrompt.trim()}` : '';
-  const base = `你是资深服装电商商品策划和视觉分析师。请基于上传的商品/模特/细节图片进行判断，不要编造图片中看不到的事实。
+  const base = `你是资深0-3岁宝宝服饰电商商品策划和视觉分析师。请基于上传的商品、宝宝模特和细节图片进行判断，不要编造图片中看不到的事实。
 输出语言：简体中文。
 适用平台：${platform}。
 表达风格：${tone}。
-请优先描述可从图片中观察到的版型、面料观感、颜色、工艺、细节、穿搭场景和目标人群。`;
+请优先描述可从图片中观察到的版型、面料观感、颜色、工艺、领口袖口、裆部开合、月龄尺码、穿着场景和目标家庭；安全、材质或功效无法从图片确认时必须标注待确认。`;
 
   switch (args.task) {
     case 'selling_points':
@@ -190,10 +190,10 @@ export function buildContentDesignPrompt(args: {
   customPrompt: string;
 }): string {
   const platform = args.platform.trim() || '小红书/抖音/微信';
-  const audience = args.audience.trim() || '目标消费人群';
+  const audience = args.audience.trim() || '0-3岁宝宝家庭、宝妈宝爸和送礼人群';
   const tone = args.tone.trim() || '真实、有画面感、有转化力';
   const custom = args.customPrompt.trim() ? `\n补充要求：${args.customPrompt.trim()}` : '';
-  const base = `你是资深服装品牌内容运营和新媒体策划。请基于上传的商品图、模特图或细节图，提取真实可见的信息，生成可直接进入内容生产的方案。
+  const base = `你是资深0-3岁宝宝服饰品牌内容运营和新媒体策划。请基于上传的商品图、宝宝模特图或细节图，提取真实可见的信息，生成可直接进入内容生产的方案。
 适用平台：${platform}
 目标人群：${audience}
 表达风格：${tone}
@@ -265,11 +265,11 @@ export function buildPlanningPrompt(args: {
   budget: string;
   customPrompt: string;
 }): string {
-  const brand = args.brandPositioning.trim() || '中端服装品牌/电商店铺';
+  const brand = args.brandPositioning.trim() || '0-3岁宝宝服饰品牌/电商店铺';
   const season = args.season.trim() || '当前上新周期';
   const budget = args.budget.trim() || '轻量拍摄与快速上新预算';
   const custom = args.customPrompt.trim() ? `\n补充业务背景：${args.customPrompt.trim()}` : '';
-  const base = `你是服装品牌商品企划和视觉企划负责人。请结合上传参考图和业务背景，输出可执行的企划方案。
+  const base = `你是0-3岁宝宝服饰品牌商品企划和视觉企划负责人。请结合上传参考图和业务背景，输出可执行的企划方案。
 品牌/店铺定位：${brand}
 季节/周期：${season}
 资源约束：${budget}
@@ -345,14 +345,14 @@ export function buildPlanningPresetSlidePrompt(args: {
 }): string {
   const preset = getPlanningPreset(args.presetId);
   const screen = preset.screens[args.screenIndex] || preset.screens[0];
-  const brand = args.brandPositioning.trim() || '中端服装品牌/电商店铺';
+  const brand = args.brandPositioning.trim() || '0-3岁宝宝服饰品牌/电商店铺';
   const season = args.season.trim() || '当前上新周期';
   const budget = args.budget.trim() || '轻量拍摄与快速上新预算';
   const custom = args.customPrompt.trim() ? `\n补充业务背景：${args.customPrompt.trim()}` : '';
 
   return `
-[FASHION PLANNING SLIDE GENERATION TASK]
-Generate one complete 16:9 fashion planning PPT slide image in Simplified Chinese.
+[BABY APPAREL PLANNING SLIDE GENERATION TASK]
+Generate one complete 16:9 planning PPT slide image for a 0-3-year-old baby apparel business in Simplified Chinese.
 
 Project context:
 - Brand/store positioning: ${brand}
@@ -378,6 +378,7 @@ Output requirements:
 - 16:9 horizontal PPT slide, not a plain product photo.
 - Use professional fashion planning presentation layout, readable Chinese text, clean hierarchy and commercial brand quality.
 - If reference images are provided, keep product/category/style cues consistent with them.
+- Any child shown must have age-appropriate 0-3 body proportions, posture and safe surroundings; never use adult models or adultized styling.
 - Do not include login, cloud backend, membership, balance, recharge, order, machine-code binding, admin panel or update authorization content.
 - No watermark, no fake platform logo, no unreadable placeholder gibberish.
 ${custom}
@@ -392,12 +393,12 @@ export function buildPlanningPresetDeckBrief(args: {
   customPrompt: string;
 }): string {
   const preset = getPlanningPreset(args.presetId);
-  const brand = args.brandPositioning.trim() || '中端服装品牌/电商店铺';
+  const brand = args.brandPositioning.trim() || '0-3岁宝宝服饰品牌/电商店铺';
   const season = args.season.trim() || '当前上新周期';
   const budget = args.budget.trim() || '轻量拍摄与快速上新预算';
   const custom = args.customPrompt.trim() ? `\n补充业务背景：${args.customPrompt.trim()}` : '';
   return `
-你是服装企划总监，请基于本地企划预设输出一份可执行的企划页生产说明。
+你是0-3岁宝宝服饰企划总监，请基于本地企划预设输出一份可执行的企划页生产说明。
 品牌/店铺定位：${brand}
 季节/周期：${season}
 资源约束：${budget}
@@ -427,7 +428,7 @@ export function buildThinkingBrainPrompt(args: {
 }): string {
   const objective = args.objective.trim() || '分析参考素材并拆解可执行的视觉生产思路';
   const custom = args.customPrompt.trim() ? `\n补充信息：${args.customPrompt.trim()}` : '';
-  const base = `你是服装视觉项目的思维分析助手。目标：${objective}
+  const base = `你是0-3岁宝宝服饰视觉项目的思维分析助手。目标：${objective}
 请基于上传素材和文字需求做结构化推理，输出可执行的节点，不要写空泛建议。
 输出语言：简体中文。`;
 

@@ -26,9 +26,37 @@ export async function loadImageFromFile(path: string): Promise<string | null> {
   }
 }
 
+export function assetFileUrl(path: string): string {
+  const bytes = new TextEncoder().encode(path);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  const encoded = btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
+  return `mengyi-asset://file/${encoded}`;
+}
+
+export function releaseGalleryItemData(item: GalleryItem): GalleryItem {
+  const safeItem: GalleryItem = { ...item };
+
+  if (safeItem.filePath) {
+    safeItem.dataUrl = undefined;
+  }
+
+  if (safeItem.sourceImageFilePath) {
+    safeItem.sourceImageDataUrl = undefined;
+  }
+
+  return safeItem;
+}
+
 export function ensureGalleryItemSafe(item: GalleryItem): GalleryItem {
   const maxBase64Size = 1024 * 1024;
-  const safeItem: GalleryItem = { ...item };
+  const safeItem = releaseGalleryItemData(item);
   
   if (safeItem.dataUrl && safeItem.dataUrl.length > maxBase64Size) {
     safeItem.dataUrl = undefined;

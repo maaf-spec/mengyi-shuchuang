@@ -17,6 +17,7 @@ _archives/
 # Local tool and assistant state
 .workbuddy/
 .screenshots/
+.runtime-backups/
 *.log
 .DS_Store
 

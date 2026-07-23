@@ -1,9 +1,9 @@
-import { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeImage, protocol, net } from 'electron';
+import { app, BrowserWindow, Menu, dialog, ipcMain, shell, nativeImage, protocol } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { writePsdBuffer, type Psd } from 'ag-psd';
 import { failureResult } from './services/errors.js';
 import { runProcess } from './services/processRunner.js';
@@ -46,7 +46,16 @@ if (devUserDataDir) {
 }
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: assetProtocol, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+  {
+    scheme: assetProtocol,
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+      corsEnabled: true
+    }
+  }
 ]);
 
 function findExistingPath(candidates: string[]): string | null {
@@ -79,6 +88,20 @@ function appDataPath(...parts: string[]): string {
   return dir;
 }
 
+function appendRuntimeLog(event: string, details: unknown): void {
+  try {
+    const logFile = path.join(appDataPath('logs'), 'runtime.log');
+    const line = JSON.stringify({
+      time: new Date().toISOString(),
+      event,
+      details
+    });
+    fs.appendFileSync(logFile, `${line}\n`, 'utf8');
+  } catch {
+    // 日志写入失败不应影响主程序运行。
+  }
+}
+
 function assetUrl(filePath: string): string {
   return `${assetProtocol}://file/${Buffer.from(filePath, 'utf8').toString('base64url')}`;
 }
@@ -100,9 +123,24 @@ function registerAssetProtocol(): void {
   protocol.handle(assetProtocol, async (request) => {
     const filePath = decodeAssetUrlPath(request.url);
     if (!filePath || !fs.existsSync(filePath)) {
+      appendRuntimeLog('asset-file-not-found', { url: request.url, filePath });
       return new Response('Asset not found', { status: 404 });
     }
-    return net.fetch(pathToFileURL(filePath).toString());
+    try {
+      const bytes = fs.readFileSync(filePath);
+      return new Response(bytes, {
+        status: 200,
+        headers: {
+          'Content-Type': mimeFromFilename(filePath),
+          'Content-Length': String(bytes.length),
+          'Cache-Control': 'private, max-age=300',
+          'Access-Control-Allow-Origin': '*'
+        }
+      });
+    } catch (error) {
+      appendRuntimeLog('asset-file-read-failed', { filePath, error: String(error) });
+      return new Response('Asset read failed', { status: 500 });
+    }
   });
 }
 
@@ -1217,6 +1255,7 @@ function createWindow(): void {
     height: 920,
     minWidth: 1180,
     minHeight: 760,
+    backgroundColor: '#F9F7F5',
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -1229,6 +1268,58 @@ function createWindow(): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
+  });
+  let lastRendererRecoveryAt = 0;
+  win.webContents.on('render-process-gone', (_event, details) => {
+    appendRuntimeLog('render-process-gone', details);
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return;
+
+    const now = Date.now();
+    if (now - lastRendererRecoveryAt > 30_000) {
+      lastRendererRecoveryAt = now;
+      setTimeout(() => {
+        if (!win.isDestroyed()) win.reload();
+      }, 500);
+      return;
+    }
+
+    void dialog.showMessageBox(win, {
+      type: 'warning',
+      title: '萌衣数创运行恢复',
+      message: '界面进程连续异常，程序需要重新启动。',
+      detail: '素材和项目数据仍保存在本机。重新启动后可继续工作。',
+      buttons: ['重新启动', '稍后处理'],
+      defaultId: 0,
+      cancelId: 1
+    }).then(({ response }) => {
+      if (response !== 0) return;
+      app.relaunch();
+      app.exit(0);
+    });
+  });
+  win.on('unresponsive', () => {
+    appendRuntimeLog('window-unresponsive', { url: win.webContents.getURL() });
+  });
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+    if (!isMainFrame) return;
+    appendRuntimeLog('did-fail-load', { errorCode, errorDescription, validatedURL });
+  });
+  const recoveryFile = process.env.MENGYI_STATE_RECOVERY_FILE?.trim();
+  let recoveryApplied = false;
+  win.webContents.on('did-finish-load', () => {
+    if (recoveryApplied || !recoveryFile || !fs.existsSync(recoveryFile)) return;
+    recoveryApplied = true;
+    try {
+      const persistedState = fs.readFileSync(recoveryFile, 'utf8');
+      JSON.parse(persistedState);
+      void win.webContents.executeJavaScript(`
+        localStorage.setItem('cloudatlas-business-lite', ${JSON.stringify(persistedState)});
+        window.location.reload();
+      `).catch((error) => appendRuntimeLog('state-recovery-failed', String(error)));
+      appendRuntimeLog('state-recovery-applied', { recoveryFile });
+    } catch (error) {
+      appendRuntimeLog('state-recovery-invalid', String(error));
+    }
   });
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl) win.loadURL(devUrl);

@@ -50,6 +50,64 @@ body {
   font-size: 14px;
   line-height: 1.6;
 }
+
+.runtime-error-page {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 32px;
+  background: var(--bg);
+}
+.runtime-error-card {
+  width: min(620px, 100%);
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+}
+.runtime-error-mark {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffebe5;
+  color: #c94d28;
+  font-size: 26px;
+  font-weight: 800;
+}
+.runtime-error-eyebrow {
+  margin: 20px 0 6px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+.runtime-error-card h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.4;
+}
+.runtime-error-card > p:not(.runtime-error-eyebrow) {
+  color: var(--muted);
+}
+.runtime-error-actions {
+  margin: 24px 0;
+}
+.runtime-error-card details {
+  color: var(--muted);
+  font-size: 12px;
+}
+.runtime-error-card pre {
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
 button, input, select, textarea { font: inherit; color: inherit; }
 button:disabled {
   opacity: .55;
@@ -414,6 +472,7 @@ button:disabled {
 .workbench {
   display: grid;
   grid-template-columns: minmax(340px, 380px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
   min-height: 0;
@@ -573,12 +632,24 @@ input:focus, select:focus, textarea:focus {
 .uploader {
   border: 1.5px dashed var(--line-2);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
-  margin-bottom: 10px;
+  padding: 8px;
+  margin-bottom: 8px;
   background: var(--panel-2);
   transition: all .2s ease;
 }
-.uploader .upload-actions { margin-top: 4px; }
+.uploader .upload-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.uploader .upload-actions .btn {
+  min-height: 30px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .uploader:hover { border-color: var(--accent-3); background: #FFF8F0; }
 .thumb-grid {
   margin-top: 10px;
@@ -596,23 +667,25 @@ input:focus, select:focus, textarea:focus {
 }
 
 .reference-card-list {
-  margin-top: 10px;
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .reference-card {
-  display: flex;
-  gap: 10px;
-  padding: 10px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel-2);
   align-items: flex-start;
 }
 .reference-card-thumb {
-  flex: 0 0 64px;
-  height: 64px;
+  width: 54px;
+  height: 54px;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--line-2);
@@ -627,12 +700,13 @@ input:focus, select:focus, textarea:focus {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
 }
 .reference-card-name {
   font-size: 12px;
   color: var(--text);
   font-weight: 500;
+  padding-right: 22px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -640,32 +714,35 @@ input:focus, select:focus, textarea:focus {
 .reference-card-fields {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 .reference-card-field {
   display: flex;
-  gap: 6px;
+  gap: 4px;
   align-items: center;
 }
 .reference-card-field label {
-  font-size: 11px;
+  font-size: 10px;
   color: var(--muted);
-  flex: 0 0 auto;
+  flex: 0 0 46px;
   white-space: nowrap;
 }
 .reference-card-field input,
 .reference-card-field textarea {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
-  padding: 4px 8px;
+  height: 26px;
+  min-height: 26px;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 3px 6px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--text);
 }
 .reference-card-field textarea {
-  min-height: 32px;
+  min-height: 26px;
   resize: vertical;
 }
 .reference-card-field input:focus,
@@ -675,14 +752,15 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 2px rgba(255, 140, 66, 0.15);
 }
 .reference-card-actions {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 .reference-card-delete {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--panel-2);
@@ -700,12 +778,14 @@ input:focus, select:focus, textarea:focus {
 .reference-label-suggestions {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 3px;
+  margin-top: 1px;
 }
 .reference-label-suggestion {
-  font-size: 11px;
-  padding: 2px 8px;
+  min-height: 20px;
+  font-size: 10px;
+  line-height: 16px;
+  padding: 1px 5px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--panel);
@@ -1039,6 +1119,41 @@ input:focus, select:focus, textarea:focus {
 .module-keepalive-root { min-width: 0; }
 .module-keepalive { display: none; }
 .module-keepalive.active { display: block; }
+
+/* 生成功能页固定为一屏：结果画布不随页面移动，长表单只在左侧操作区滚动 */
+.main-area:has(.module-keepalive.active > .workbench) {
+  overflow: hidden;
+}
+.main-area:has(.module-keepalive.active > .workbench) > .runtime-banner,
+.main-area:has(.module-keepalive.active > .workbench) > .workspace-header {
+  flex: 0 0 auto;
+}
+.main-area:has(.module-keepalive.active > .workbench) > .module-keepalive-root {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.module-keepalive.active:has(> .workbench) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.module-keepalive.active > .workbench {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.module-keepalive.active > .workbench > .controls {
+  height: 100%;
+  max-height: none;
+  overflow-y: auto;
+}
+.module-keepalive.active > .workbench > .result-area {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
 
 /* ============================================================
    提示卡 / 状态 / 文本输出
@@ -1395,6 +1510,7 @@ input:focus, select:focus, textarea:focus {
    ============================================================ */
 .right-panel {
   grid-area: asset;
+  min-width: 0;
   border-radius: 0;
   border-top: 0;
   border-bottom: 0;
@@ -1406,15 +1522,20 @@ input:focus, select:focus, textarea:focus {
   height: 100%;
   max-height: 100%;
   min-height: 0;
+  overflow: hidden;
 }
 .right-panel > * {
   flex-shrink: 0;
 }
 .right-panel > .result-list {
-  flex: 1 1 auto;
+  flex: 1 1 0;
+  height: 0;
+  max-height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
   min-height: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 .asset-head {
   flex: 0 0 auto;
@@ -1606,7 +1727,7 @@ input:focus, select:focus, textarea:focus {
 .asset-favorite-filter:disabled { opacity: .55; cursor: not-allowed; }
 
 /* ============================================================
-   资产列表 - 必填：300x300，object-fit: contain，可滚动
+   资产列表 - 随资产栏宽度等比例缩放，可独立滚动
    ============================================================ */
 .result-list {
   padding: 12px;
@@ -1617,6 +1738,7 @@ input:focus, select:focus, textarea:focus {
 }
 .result-list.asset-grid-mode {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: max-content;
 }
 .result-list.asset-list-mode {
   grid-template-columns: 1fr;
@@ -1650,6 +1772,7 @@ input:focus, select:focus, textarea:focus {
 
 /* 资产卡片 - 简化版 */
 .result-card {
+  min-width: 0;
   border: 1px solid var(--line);
   background: var(--panel);
   border-radius: var(--radius-sm);
@@ -1657,17 +1780,27 @@ input:focus, select:focus, textarea:focus {
   transition: all .2s ease;
   cursor: pointer;
 }
+.asset-grid-mode .result-card {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  height: max-content;
+}
+.asset-grid-mode .asset-preview-trigger {
+  flex: 0 0 auto;
+}
 .result-card:hover {
   border-color: var(--accent-3);
   box-shadow: var(--shadow-sm);
 }
 
-/* 图片区固定 300x300 */
+/* 缩略图始终保持正方形，拖动资产栏宽度时不再拉伸 */
 .asset-preview-trigger {
   width: 100%;
-  height: 300px;
-  min-height: 300px;
-  max-height: 300px;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 1 / 1;
   padding: 0;
   border: 0;
   background: var(--panel-2);
@@ -1675,20 +1808,42 @@ input:focus, select:focus, textarea:focus {
   display: grid;
   place-items: center;
   overflow: hidden;
+  position: relative;
 }
 .asset-preview-trigger img,
 .asset-preview-trigger video {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  display: block;
 }
 .asset-preview-trigger:hover img,
 .asset-preview-trigger:hover video {
   filter: brightness(1.02);
 }
+.asset-filename-overlay {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  min-width: 0;
+  padding: 18px 8px 6px;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(15, 17, 16, 0), rgba(15, 17, 16, .78));
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+}
 
 /* 卡片底部简短信息 */
 .asset-card-footer {
+  min-width: 0;
   padding: 6px 8px;
   border-top: 1px solid var(--line);
   background: var(--panel-2);
@@ -1709,6 +1864,9 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.asset-grid-mode .asset-card-footer .asset-card-filename {
+  display: none;
 }
 
 /* 右键菜单 */
@@ -1768,7 +1926,11 @@ input:focus, select:focus, textarea:focus {
   height: 100px;
   min-height: 100px;
   max-height: 100px;
+  aspect-ratio: 1 / 1;
   flex-shrink: 0;
+}
+.asset-list-mode .asset-filename-overlay {
+  display: none;
 }
 .asset-list-mode .asset-card-footer {
   border: none;
@@ -1810,10 +1972,14 @@ input:focus, select:focus, textarea:focus {
   backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
+  padding: 4vh 3vw;
 }
 .asset-preview-shell {
-  width: min(1180px, 94vw);
-  max-height: 92vh;
+  width: min(1180px, 100%);
+  height: 92vh;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--panel);
@@ -1952,6 +2118,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 12px;
 }
 .asset-preview-body {
+  min-width: 0;
   min-height: 0;
   flex: 1 1 auto;
   overflow: hidden;
@@ -1968,15 +2135,34 @@ input:focus, select:focus, textarea:focus {
   place-items: center;
   overflow: hidden;
   position: relative;
+  min-width: 0;
+  min-height: 0;
+  touch-action: none;
 }
 .asset-preview-image-container img {
-  max-width: none;
-  max-height: none;
   object-fit: contain;
   background: var(--panel-2);
+  display: block;
   transition: transform 0.1s ease-out;
   user-select: none;
   -webkit-user-select: none;
+}
+.asset-preview-image-container img.asset-preview-image-fit {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+}
+.asset-preview-image-container img.asset-preview-image-actual {
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  object-fit: none;
 }
 .asset-preview-body video {
   max-width: 100%;

@@ -50,8 +50,9 @@ import { useAppStore } from './store';
 import type { AppSettings, ChannelPlan, ChannelPlanStatus, GalleryItem, ImageConstraintSettings, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, LogoAsset, LogoPlacement, PickedVideo, ProductionTask, ProductionTaskStatus, Ratio, SizeChartColumn, SizeChartRow, UploadedImage } from './types';
 import { assertEndpoint, downloadGalleryItem, endpointPayload, hasNativeRuntime, pickImages, ratioToSize } from './lib/client';
 import { buildBabyProductionWorkbenchText } from './babyWorkbench';
-import { loadImageFromFile } from './lib/imageStorage';
+import { assetFileUrl, loadImageFromFile } from './lib/imageStorage';
 import { SizeChartEditor } from './components/SizeChartEditor';
+import { RuntimeErrorBoundary } from './components/RuntimeErrorBoundary';
 import { moduleMeta, modules, sidebarGroups, topWorkflowModules, type ModuleId } from './app/moduleRegistry';
 import { AppTopBar } from './components/layout/AppTopBar';
 import { RuntimeBanner } from './components/layout/RuntimeBanner';
@@ -151,31 +152,22 @@ function ratioOptions(): Array<Option<Ratio>> {
   return ratios.map((value) => ({ value, label: value }));
 }
 
-function AssetThumbnail(props: { item: GalleryItem; imageCache: Record<string, string>; onLoad: (url: string) => void; onClick?: () => void }) {
-  const [dataUrl, setDataUrl] = React.useState<string | undefined>(props.item.dataUrl || props.imageCache[props.item.filePath || '']);
+function AssetThumbnail(props: { item: GalleryItem; onClick?: () => void }) {
+  const imageUrl = props.item.dataUrl || (props.item.filePath ? assetFileUrl(props.item.filePath) : undefined);
   
-  React.useEffect(() => {
-    if (dataUrl || !props.item.filePath) return;
-    
-    loadImageFromFile(props.item.filePath!).then((loadedUrl) => {
-      if (loadedUrl) {
-        setDataUrl(loadedUrl);
-        props.onLoad(loadedUrl);
-      }
-    });
-  }, [props.item.filePath, dataUrl, props.onLoad]);
-  
-  if (!dataUrl) {
+  if (!imageUrl) {
     return (
       <div className="asset-preview-trigger asset-loading">
         <div className="asset-loading-spinner" />
+        <span className="asset-filename-overlay" title={props.item.filename}>{props.item.filename}</span>
       </div>
     );
   }
   
   return (
     <button className="asset-preview-trigger" type="button" onClick={(event) => { event.stopPropagation(); props.onClick?.(); }} title="点击放大预览">
-      <img src={dataUrl} alt={props.item.filename} loading="lazy" />
+      <img src={imageUrl} alt={props.item.filename} loading="lazy" />
+      <span className="asset-filename-overlay" title={props.item.filename}>{props.item.filename}</span>
     </button>
   );
 }
@@ -183,8 +175,6 @@ function AssetThumbnail(props: { item: GalleryItem; imageCache: Record<string, s
 function PreviewImageContent(props: {
   item: GalleryItem;
   compareMode: boolean;
-  imageCache: Record<string, string>;
-  onLoad: (key: string, url: string) => void;
   imageRef: React.RefObject<HTMLImageElement | null>;
   zoomLevel: number;
   imagePosition: { x: number; y: number };
@@ -192,47 +182,9 @@ function PreviewImageContent(props: {
   isDragging: boolean;
   handleMouseDown: (event: React.MouseEvent) => void;
 }) {
-  const [dataUrl, setDataUrl] = React.useState<string | undefined>(
-    props.item.dataUrl || props.imageCache[props.item.filePath || '']
-  );
-  
-  const [sourceDataUrl, setSourceDataUrl] = React.useState<string | undefined>(
-    props.item.sourceImageDataUrl || props.imageCache[props.item.sourceImageFilePath || '']
-  );
-  
-  React.useEffect(() => {
-    if (dataUrl || !props.item.filePath) return;
-
-    loadImageFromFile(props.item.filePath!).then((loadedUrl) => {
-      if (loadedUrl) {
-        setDataUrl(loadedUrl);
-        props.onLoad(props.item.filePath!, loadedUrl);
-      }
-    });
-  }, [props.item.filePath, dataUrl, props.onLoad]);
-
-  React.useEffect(() => {
-    if (props.item.dataUrl && props.item.dataUrl !== dataUrl) {
-      setDataUrl(props.item.dataUrl);
-    }
-  }, [props.item.dataUrl, dataUrl]);
-  
-  React.useEffect(() => {
-    if (sourceDataUrl || !props.item.sourceImageFilePath) return;
-
-    loadImageFromFile(props.item.sourceImageFilePath!).then((loadedUrl) => {
-      if (loadedUrl) {
-        setSourceDataUrl(loadedUrl);
-        props.onLoad(props.item.sourceImageFilePath!, loadedUrl);
-      }
-    });
-  }, [props.item.sourceImageFilePath, sourceDataUrl, props.onLoad]);
-
-  React.useEffect(() => {
-    if (props.item.sourceImageDataUrl && props.item.sourceImageDataUrl !== sourceDataUrl) {
-      setSourceDataUrl(props.item.sourceImageDataUrl);
-    }
-  }, [props.item.sourceImageDataUrl, sourceDataUrl]);
+  const dataUrl = props.item.dataUrl || (props.item.filePath ? assetFileUrl(props.item.filePath) : undefined);
+  const sourceDataUrl = props.item.sourceImageDataUrl
+    || (props.item.sourceImageFilePath ? assetFileUrl(props.item.sourceImageFilePath) : undefined);
   
   if (!dataUrl) {
     return <div className="asset-loading-spinner" />;
@@ -261,13 +213,15 @@ function PreviewImageContent(props: {
     >
       <img
         ref={props.imageRef}
+        className={props.fitMode ? 'asset-preview-image-fit' : 'asset-preview-image-actual'}
         src={dataUrl}
         alt={props.item.filename}
+        draggable={false}
         style={{
-          transform: `scale(${props.zoomLevel / 100}) translate(${props.imagePosition.x / (props.zoomLevel / 100)}px, ${props.imagePosition.y / (props.zoomLevel / 100)}px)`,
-          transformOrigin: 'center center',
-          maxWidth: props.fitMode ? '100%' : 'none',
-          maxHeight: props.fitMode ? '100%' : 'none'
+          transform: props.fitMode
+            ? 'none'
+            : `scale(${props.zoomLevel / 100}) translate(${props.imagePosition.x / (props.zoomLevel / 100)}px, ${props.imagePosition.y / (props.zoomLevel / 100)}px)`,
+          transformOrigin: 'center center'
         }}
       />
     </div>
@@ -430,7 +384,7 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
   const consumePendingAssetUses = useAppStore((state) => state.consumePendingAssetUses);
   const targetModule = props.targetModule || props.label || '通用参考图';
   const galleryImages = React.useMemo(
-    () => gallery.filter((item) => item.type === 'image' && item.dataUrl).slice(0, 24),
+    () => gallery.filter((item) => item.type === 'image' && (item.dataUrl || item.filePath)).slice(0, 24),
     [gallery]
   );
   const [assetsOpen, setAssetsOpen] = React.useState(false);
@@ -442,14 +396,15 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
     const picked = await pickImages();
     setLimitedImages([...props.images, ...picked]);
   };
-  const addFromGallery = (item: GalleryItem) => {
-    if (!item.dataUrl) return;
+  const addFromGallery = async (item: GalleryItem) => {
+    const dataUrl = item.dataUrl || (item.filePath ? await loadImageFromFile(item.filePath) : null);
+    if (!dataUrl) return;
     setLimitedImages([
-      ...props.images.filter((image) => image.dataUrl !== item.dataUrl),
+      ...props.images.filter((image) => image.dataUrl !== dataUrl),
       { 
         id: crypto.randomUUID(), 
         filename: item.filename, 
-        dataUrl: item.dataUrl,
+        dataUrl,
         referenceNote: item.note
       }
     ]);
@@ -542,7 +497,7 @@ function ImagePicker(props: { images: UploadedImage[]; setImages: (images: Uploa
           <div className="asset-picker-grid">
             {galleryImages.map((item) => (
               <button className="asset-pick-card" type="button" key={item.id} onClick={() => addFromGallery(item)} title={`${item.moduleName} / ${item.filename}`}>
-                <img src={item.dataUrl} alt={item.filename} />
+                <img src={item.dataUrl || assetFileUrl(item.filePath!)} alt={item.filename} loading="lazy" />
                 <span>{item.moduleName}</span>
               </button>
             ))}
@@ -672,7 +627,7 @@ const defaultImageConstraints: ImageConstraintSettings = {
   lockPattern: true,
   lockConstruction: true,
   cleanCommercial: true,
-  babySafety: false,
+  babySafety: true,
   qualityReport: true,
   extraNegative: ''
 };
@@ -1801,9 +1756,6 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   const [displayCount, setDisplayCount] = React.useState(60);
   const [showMoreOpen, setShowMoreOpen] = React.useState(false);
   
-  // 图片缓存：key 为 filePath，value 为 base64 dataUrl
-  const [imageCache, setImageCache] = React.useState<Record<string, string>>({});
-  
   // 预览弹窗状态
   const [previewIndex, setPreviewIndex] = React.useState(0);
   const [zoomLevel, setZoomLevel] = React.useState(100);
@@ -1843,9 +1795,9 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   }, [query, assetType, moduleFilter, favoriteOnly]);
 
   React.useEffect(() => {
-    const missing = gallery.filter((item) => item.type === 'image' && item.dataUrl && (!item.width || !item.height)).slice(0, 8);
+    const missing = gallery.filter((item) => item.type === 'image' && (item.dataUrl || item.filePath) && (!item.width || !item.height)).slice(0, 8);
     for (const item of missing) {
-      readImageSize(item.dataUrl!)
+      readImageSize(item.dataUrl || assetFileUrl(item.filePath!))
         .then((size) => updateGalleryItemMeta(item.id, size))
         .catch(() => undefined);
     }
@@ -1876,18 +1828,9 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       return undefined;
     }
     
-    if (imageCache[item.filePath]) {
-      return imageCache[item.filePath];
-    }
-    
     const loadedUrl = await loadImageFromFile(item.filePath);
-    if (loadedUrl) {
-      setImageCache((prev) => ({ ...prev, [item.filePath!]: loadedUrl }));
-      return loadedUrl;
-    }
-    
-    return undefined;
-  }, [imageCache]);
+    return loadedUrl || undefined;
+  }, []);
 
   const importLocalImages = async () => {
     const picked = await pickImages();
@@ -1928,20 +1871,23 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     });
   };
 
-  const saveAsset = (item: GalleryItem) => {
+  const saveAsset = async (item: GalleryItem) => {
     setContextMenu(null);
     if (item.text) {
       saveTextContent(item.text, item.filename);
       return;
     }
-    if (item.dataUrl) {
-      downloadGalleryItem(item.dataUrl, item.filename);
+    const dataUrl = await getImageDataUrl(item);
+    if (dataUrl) {
+      downloadGalleryItem(dataUrl, item.filename);
     }
   };
 
-  const exportImageAsFormat = (item: GalleryItem, format: 'png' | 'jpg' | 'webp') => {
+  const exportImageAsFormat = async (item: GalleryItem, format: 'png' | 'jpg' | 'webp') => {
     setContextMenu(null);
-    if (!item.dataUrl || item.type !== 'image') return;
+    if (item.type !== 'image') return;
+    const dataUrl = await getImageDataUrl(item);
+    if (!dataUrl) return;
 
     const image = new Image();
     image.onload = () => {
@@ -2016,16 +1962,18 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       alert('导出失败，请重试');
     };
 
-    image.src = item.dataUrl;
+    image.src = dataUrl;
   };
 
   const exportPsdAsset = async (item: GalleryItem) => {
     setContextMenu(null);
-    if (!item.dataUrl || item.type !== 'image') return;
+    if (item.type !== 'image') return;
+    const dataUrl = await getImageDataUrl(item);
+    if (!dataUrl) return;
     try {
       setPsdBusyId(item.id);
       setPsdStatus('正在生成 PSD 图层文件...');
-      const imageData = await loadImageData(item.dataUrl);
+      const imageData = await loadImageData(dataUrl);
       const result = await window.cloudatlas.exportPsdAsset({
         filename: item.filename,
         moduleName: item.moduleName,
@@ -2050,10 +1998,12 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     }
   };
 
-  const useAssetInModule = (item: GalleryItem) => {
+  const useAssetInModule = async (item: GalleryItem) => {
     setContextMenu(null);
+    const dataUrl = await getImageDataUrl(item);
+    if (!dataUrl) return;
     const target = assetUseTargets.find((option) => option.value === assetUseTarget) || assetUseTargets[0];
-    sendAssetToModule(target.value, item);
+    sendAssetToModule(target.value, { ...item, dataUrl });
     props.onSelectModule(target.moduleId);
   };
 
@@ -2124,7 +2074,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   };
 
   const handleWheel = (event: React.WheelEvent) => {
-    if (previewItem?.type === 'image' && previewItem.dataUrl) {
+    if (previewItem?.type === 'image') {
       event.preventDefault();
       setFitMode(false);
       const delta = event.deltaY > 0 ? -25 : 25;
@@ -2153,7 +2103,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   };
 
   const handleCompareMode = () => {
-    if (previewItem?.sourceImageDataUrl) {
+    if (previewItem?.sourceImageDataUrl || previewItem?.sourceImageFilePath) {
       setCompareMode(!compareMode);
       setZoomLevel(100);
       setImagePosition({ x: 0, y: 0 });
@@ -2162,7 +2112,9 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   };
 
   const handleUpscale = async (item: GalleryItem) => {
-    if (item.type !== 'image' || !item.dataUrl) return;
+    if (item.type !== 'image') return;
+    const dataUrl = await getImageDataUrl(item);
+    if (!dataUrl) return;
     
     setUpscaleBusyId(item.id);
     try {
@@ -2173,7 +2125,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       }
       
       const res = await window.cloudatlas.upscaleImage({
-        dataUrl: item.dataUrl,
+        dataUrl,
         scale: 4,
         model: 'realesrgan-x4plus'
       });
@@ -2189,7 +2141,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
         filename: `${baseName}_upscale_${Date.now()}.png`,
         dataUrl: res.dataUrl,
         prompt: 'local realesrgan upscale',
-        sourceImageDataUrl: item.dataUrl,
+        sourceImageDataUrl: dataUrl,
         sourceImageFilename: item.filename,
         sourceImageLabel: '增强前原图'
       });
@@ -2316,16 +2268,18 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
             onContextMenu={(event) => handleContextMenu(event, item)}
           >
             {item.type === 'image' && (item.dataUrl || item.filePath) && (
-              <AssetThumbnail item={item} imageCache={imageCache} onLoad={(url) => setImageCache((prev) => ({ ...prev, [item.filePath!]: url }))} onClick={() => handlePreview(item)} />
+              <AssetThumbnail item={item} onClick={() => handlePreview(item)} />
             )}
-            {item.type === 'video' && item.dataUrl && (
+            {item.type === 'video' && (item.dataUrl || item.filePath) && (
               <button className="asset-preview-trigger" type="button" onClick={(event) => { event.stopPropagation(); handlePreview(item); }} title="点击放大预览">
-                <video src={item.dataUrl} muted />
+                <video src={item.dataUrl || assetFileUrl(item.filePath!)} muted />
+                <span className="asset-filename-overlay" title={item.filename}>{item.filename}</span>
               </button>
             )}
             {item.text && (
               <div className="asset-preview-trigger" onClick={(event) => { event.stopPropagation(); handlePreview(item); }}>
                 <pre>{item.text.slice(0, 100)}{item.text.length > 100 ? '...' : ''}</pre>
+                <span className="asset-filename-overlay" title={item.filename}>{item.filename}</span>
               </div>
             )}
             <div className="asset-card-footer">
@@ -2362,17 +2316,17 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
           <button className="asset-context-menu-item" type="button" onClick={() => handlePreview(contextMenu.item)}>
             <ImagePlus size={14} className="icon" /> 预览
           </button>
-          {(contextMenu.item.type === 'image' || contextMenu.item.type === 'video') && contextMenu.item.dataUrl && (
+          {(contextMenu.item.type === 'image' || contextMenu.item.type === 'video') && (contextMenu.item.dataUrl || contextMenu.item.filePath) && (
             <button className="asset-context-menu-item" type="button" onClick={() => useAssetInModule(contextMenu.item)}>
               <Route size={14} className="icon" /> 引用到当前模块
             </button>
           )}
-          {contextMenu.item.type === 'image' && contextMenu.item.dataUrl && (
+          {contextMenu.item.type === 'image' && (contextMenu.item.dataUrl || contextMenu.item.filePath) && (
             <button className="asset-context-menu-item" type="button" onClick={() => exportPsdAsset(contextMenu.item)} disabled={psdBusyId === contextMenu.item.id}>
               <Layers size={14} className="icon" /> {psdBusyId === contextMenu.item.id ? '生成中' : 'PSD'}
             </button>
           )}
-          {contextMenu.item.type === 'image' && contextMenu.item.dataUrl && (
+          {contextMenu.item.type === 'image' && (contextMenu.item.dataUrl || contextMenu.item.filePath) && (
             <>
               <div className="asset-context-menu-divider" />
               <button className="asset-context-menu-item" type="button" onClick={() => exportImageAsFormat(contextMenu.item, 'png')}>
@@ -2401,7 +2355,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       )}
       {previewItem && (
         <div className="asset-preview-modal" role="dialog" aria-modal="true" onClick={() => setPreviewItem(null)}>
-          <div className="asset-preview-shell" onClick={(event) => event.stopPropagation()} onWheel={handleWheel} onMouseUp={handleMouseUp} onMouseMove={handleMouseMove}>
+          <div className="asset-preview-shell" onClick={(event) => event.stopPropagation()} onWheel={handleWheel} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onMouseMove={handleMouseMove}>
             <div className="asset-preview-head">
               <div className="asset-preview-info">
                 <button className="asset-preview-nav" type="button" onClick={handlePrevPreview} disabled={previewIndex === 0} title="上一张 (←)">
@@ -2422,7 +2376,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                     <button className="asset-action-btn" type="button" onClick={handleZoomOut} title="缩小 (-)">
                       <Minus size={14} />
                     </button>
-                    <span className="asset-zoom-level">{zoomLevel}%</span>
+                    <span className="asset-zoom-level">{fitMode ? '适应' : `${zoomLevel}%`}</span>
                     <button className="asset-action-btn" type="button" onClick={handleZoomIn} title="放大 (+)">
                       <Plus size={14} />
                     </button>
@@ -2432,7 +2386,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                     <button className="asset-action-btn" type="button" onClick={handleZoom100} title="100%">
                       <Scan size={14} />
                     </button>
-                    <button className="asset-action-btn" type="button" disabled={!previewItem.sourceImageDataUrl} onClick={handleCompareMode} title={!previewItem.sourceImageDataUrl ? '当前资产没有绑定原图' : compareMode ? '退出对比' : '原图对比'}>
+                    <button className="asset-action-btn" type="button" disabled={!previewItem.sourceImageDataUrl && !previewItem.sourceImageFilePath} onClick={handleCompareMode} title={!previewItem.sourceImageDataUrl && !previewItem.sourceImageFilePath ? '当前资产没有绑定原图' : compareMode ? '退出对比' : '原图对比'}>
                       <Eye size={14} />
                     </button>
                     <button className="asset-action-btn" type="button" disabled={upscaleBusyId === previewItem.id} onClick={() => handleUpscale(previewItem)} title="高清增强">
@@ -2460,7 +2414,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                     )}
                   </div>
                 )}
-                {previewItem.type === 'image' && previewItem.dataUrl && (
+                {previewItem.type === 'image' && (previewItem.dataUrl || previewItem.filePath) && (
                   <button className="asset-action-btn" type="button" disabled={psdBusyId === previewItem.id} onClick={() => exportPsdAsset(previewItem)} title="PSD">
                     <Layers size={14} />
                   </button>
@@ -2475,8 +2429,6 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                 <PreviewImageContent
                   item={previewItem}
                   compareMode={compareMode}
-                  imageCache={imageCache}
-                  onLoad={(key, url) => setImageCache((prev) => ({ ...prev, [key]: url }))}
                   imageRef={imageRef}
                   zoomLevel={zoomLevel}
                   imagePosition={imagePosition}
@@ -2485,7 +2437,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                   handleMouseDown={handleMouseDown}
                 />
               )}
-              {previewItem.type === 'video' && previewItem.dataUrl && <video src={previewItem.dataUrl} controls autoPlay />}
+              {previewItem.type === 'video' && (previewItem.dataUrl || previewItem.filePath) && <video src={previewItem.dataUrl || assetFileUrl(previewItem.filePath!)} controls autoPlay />}
               {previewItem.text && <pre>{previewItem.text}</pre>}
             </div>
           </div>
@@ -2755,8 +2707,8 @@ function WorkbenchResultArea(props: {
       .filter((item) => matchesResultArea(item.moduleName, props.moduleName!))
       .sort((a, b) => b.createdAt - a.createdAt);
   }, [gallery, props.moduleName]);
-  const latestImage = items.find((item) => item.type === 'image' && item.dataUrl) || null;
-  const latestVideo = items.find((item) => item.type === 'video' && item.dataUrl) || null;
+  const latestImage = items.find((item) => item.type === 'image' && (item.dataUrl || item.filePath)) || null;
+  const latestVideo = items.find((item) => item.type === 'video' && (item.dataUrl || item.filePath)) || null;
   const latestText = items.find((item) => item.type === 'text' && item.text) || null;
   // 优先：图片 > 视频 > 文本
   const latest = latestImage || latestVideo || latestText || null;
@@ -2787,10 +2739,10 @@ function WorkbenchResultArea(props: {
       <div className="result-area-body">
         {props.children}
         {!props.children && latestImage ? (
-          <img src={latestImage.dataUrl} alt={latestImage.filename} />
+          <img src={latestImage.dataUrl || assetFileUrl(latestImage.filePath!)} alt={latestImage.filename} />
         ) : null}
         {!props.children && !latestImage && latestVideo ? (
-          <video src={latestVideo.dataUrl} controls autoPlay />
+          <video src={latestVideo.dataUrl || assetFileUrl(latestVideo.filePath!)} controls autoPlay />
         ) : null}
         {!props.children && !latestImage && !latestVideo && latestText ? (
           <pre>{latestText.text}</pre>
@@ -2958,7 +2910,7 @@ function FlatlayModule() {
       <OptionCardGroup label="宫格功能" value={gridMode} options={flatlayGridOptions.map((item) => ({ value: item.id, label: item.label }))} onChange={setGridMode} />
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <Field label="细节锁定说明">
-        <textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：领口使用参考图里的蕾丝边，袖口保持金属扣。" />
+        <textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：领口保持参考图的柔软包边，裆扣数量、袖口和印花位置不能变化。" />
       </Field>
       <Field label="补充要求"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
       <PromptTemplatePanel scope="平铺精修" label="平铺细节" value={detailText} onApply={setDetailText} />
@@ -2977,7 +2929,7 @@ function IndoorModule() {
   const [scene, setScene] = React.useState('studio');
   const [realism, setRealism] = React.useState('commercial');
   const [ratio, setRatio] = React.useState<Ratio>('3:4');
-  const [modelProfile, setModelProfile] = React.useState('年轻自然亚洲模特，身材比例真实，表情干净，适合服装电商展示');
+  const [modelProfile, setModelProfile] = React.useState('6-18月龄亚洲宝宝，头身比例和动作符合月龄，表情自然柔和，采用坐姿、爬行或安全扶站姿势，适合宝宝服饰电商展示');
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
@@ -3015,7 +2967,7 @@ function IndoorModule() {
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} /></Field>
-      <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：保持微宽松直筒版型，肩线自然下落，衣长到胯部，不能变成紧身款。" /></Field>
+      <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：保持宝宝服装原有宽松量，领口不勒、腰腹不收紧，衣长和裆部活动余量不能变化。" /></Field>
       <Field label="服装细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：领口、袖口、印花位置、扣子和面料纹理必须严格参考上传图。" /></Field>
       <Field label="附加 AI 指令"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
       <PromptTemplatePanel scope="室内实拍" label="室内细节" value={detailText} onApply={setDetailText} />
@@ -3159,7 +3111,7 @@ function OutdoorModule() {
   const [scene, setScene] = React.useState('street');
   const [realism, setRealism] = React.useState('commercial');
   const [ratio, setRatio] = React.useState<Ratio>('3:4');
-  const [modelProfile, setModelProfile] = React.useState('真实服装模特，身材比例自然，街拍动作松弛，保持服装版型清晰');
+  const [modelProfile, setModelProfile] = React.useState('18-36月龄亚洲幼儿，身体比例和步态符合学步期，慢走或玩耍动作自然，保持宝宝服装版型和活动余量清晰');
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
@@ -3197,7 +3149,7 @@ function OutdoorModule() {
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} /></Field>
-      <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：风中只允许轻微摆动，裙摆长度保持到小腿，腰线位置不能上移。" /></Field>
+      <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：户外动作只允许自然轻微摆动，裤长、衣长、腰头和宽松活动量不能变化。" /></Field>
       <Field label="服装细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：保持原图面料光泽、图案大小、口袋位置和衣摆长度。" /></Field>
       <Field label="附加 AI 指令"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
       <PromptTemplatePanel scope="室外拍摄" label="室外细节" value={detailText} onApply={setDetailText} />
@@ -3214,7 +3166,7 @@ function RetouchModule() {
   const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('polish');
   const [ratio, setRatio] = React.useState<Ratio>('3:4');
-  const [modelProfile, setModelProfile] = React.useState('真实服装模特，身材比例自然，保留原图人物气质和服装上身关系');
+  const [modelProfile, setModelProfile] = React.useState('符合参考图月龄的0-3岁宝宝或幼儿，保留原图人物特征、月龄比例、自然动作和服装穿着关系，不成人化');
   const [poseText, setPoseText] = React.useState('');
   const [expressionText, setExpressionText] = React.useState('');
   const [fitText, setFitText] = React.useState('');
@@ -3252,9 +3204,9 @@ function RetouchModule() {
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} /></Field>
-      <Field label="动作控制"><input value={poseText} onChange={(e) => setPoseText(e.target.value)} placeholder="例如：自然站姿、侧身回眸、走动抓拍" /></Field>
-      <Field label="表情控制"><input value={expressionText} onChange={(e) => setExpressionText(e.target.value)} placeholder="例如：自然微笑、清冷高级、无表情" /></Field>
-      <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：精修时保留原本宽松量、肩宽、衣长和下摆弧度，不要修成紧身。" /></Field>
+      <Field label="动作控制"><input value={poseText} onChange={(e) => setPoseText(e.target.value)} placeholder="例如：新生儿平躺、爬坐期自然坐姿、学步期安全慢走" /></Field>
+      <Field label="表情控制"><input value={expressionText} onChange={(e) => setExpressionText(e.target.value)} placeholder="例如：自然微笑、好奇观察、放松平静" /></Field>
+      <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：精修时保留原本宽松量、衣长、袖长、腰头和裆部活动空间，不要修成紧身或成人比例。" /></Field>
       <Field label="服装细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="说明哪些细节必须保持，哪些问题允许修复。" /></Field>
       <Field label="局部/换图/精修要求"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
     </ModuleShell>
@@ -3273,8 +3225,8 @@ function DesignerModule() {
   const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [task, setTask] = React.useState('expand');
   const [ratio, setRatio] = React.useState<Ratio>('1:1');
-  const [category, setCategory] = React.useState('女装上衣');
-  const [modelProfile, setModelProfile] = React.useState('真实服装模特，身材比例自然，展示新款设计的真实上身效果');
+  const [category, setCategory] = React.useState('婴幼儿连体衣');
+  const [modelProfile, setModelProfile] = React.useState('符合目标尺码的0-3岁亚洲宝宝或幼儿，月龄比例和动作自然，展示宝宝服饰的柔软松量、易活动和真实穿着效果');
   const [fitText, setFitText] = React.useState('');
   const [detailText, setDetailText] = React.useState('');
   const [customPrompt, setCustomPrompt] = React.useState('');
@@ -3406,8 +3358,8 @@ function DesignerModule() {
       <SelectField label="生成数量" value={batchCount} options={[{ value: '1', label: '1 张' }, { value: '4', label: '4 张' }, { value: '9', label: '9 张' }]} onChange={setBatchCount} />
       <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} placeholder="仅对爆款延续、系列、灵感、搭配类任务生效；线稿/印花/制版图不会强行加入模特。" /></Field>
-      <Field label="版型控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：延续原款廓形，肩宽和衣长不变，只允许袖口/领口做轻微变化。" /></Field>
-      <Field label="设计细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：保留原款门襟结构、口袋位置和面料纹理，新增辅料只能放在袖口。" /></Field>
+      <Field label="版型控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：延续宝宝服装原款廓形和活动余量，衣长、袖长、腰头与裆部开合不变，只允许领口/袖口轻微变化。" /></Field>
+      <Field label="设计细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：保留原款门襟、裆扣数量、印花位置和面料纹理，不新增尖锐或易脱落的小辅料。" /></Field>
       <Field label="补充要求"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
     </ModuleShell>
   );
@@ -3631,7 +3583,7 @@ function PosterModule() {
       <SelectField label="模式" value={mode} options={posterModes} onChange={setMode} />
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <Field label="节日/主题"><input value={holiday} onChange={(e) => setHoliday(e.target.value)} /></Field>
-      <Field label="卖点"><input value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)} placeholder="例如：舒适透气、修身显瘦、百搭时尚" /></Field>
+      <Field label="卖点"><input value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)} placeholder="例如：柔软棉感、宽松好活动、裆扣方便穿脱" /></Field>
       <SelectField label="语言" value={language} options={[
         { value: 'Simplified Chinese', label: '中文' },
         { value: 'English', label: '英文' },
@@ -4414,7 +4366,7 @@ function ContentDesignModule() {
       defaultTask="xiaohongshu"
       defaultValues={{
         platform: '小红书/抖音/微信',
-        audience: '女装消费者、店铺老客、内容种草人群',
+        audience: '0-3岁宝宝家庭、宝妈宝爸、送礼人群和店铺老客',
         tone: '真实、有画面感、有转化力',
         customPrompt: ''
       }}
@@ -4639,7 +4591,7 @@ function WorkspaceModule() {
   const clearDoneProductionTasks = useAppStore((state) => state.clearDoneProductionTasks);
   const [sku, setSku] = React.useState('');
   const [productName, setProductName] = React.useState('');
-  const [category, setCategory] = React.useState('女装');
+  const [category, setCategory] = React.useState('婴幼儿服饰');
   const [season, setSeason] = React.useState('');
   const [sellingPoints, setSellingPoints] = React.useState('');
   const [fabric, setFabric] = React.useState('');
@@ -5015,7 +4967,7 @@ function WorkspaceModule() {
           <div className="launch-wave-form">
             <div className="compact-fields two">
               <Field label="批次名称">
-                <input value={launchWaveName} onChange={(event) => setLaunchWaveName(event.target.value)} placeholder="例如：6月夏装上新第一波" />
+                <input value={launchWaveName} onChange={(event) => setLaunchWaveName(event.target.value)} placeholder="例如：6月宝宝夏装上新第一波" />
               </Field>
               <Field label="计划上新日">
                 <input type="date" value={launchDate} onChange={(event) => setLaunchDate(event.target.value)} />
@@ -5066,10 +5018,10 @@ function WorkspaceModule() {
           <div className="sku-form">
             <div className="compact-fields two">
               <Field label="SKU/货号">
-                <input value={sku} onChange={(event) => setSku(event.target.value)} placeholder="例如：CA-SS26-001" />
+                <input value={sku} onChange={(event) => setSku(event.target.value)} placeholder="例如：MY-BABY-26-001" />
               </Field>
               <Field label="商品名称">
-                <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="例如：羊毛绒感短外套" />
+                <input value={productName} onChange={(event) => setProductName(event.target.value)} placeholder="例如：A类纯棉长袖连体衣" />
               </Field>
             </div>
             <div className="compact-fields">
@@ -5094,12 +5046,12 @@ function WorkspaceModule() {
                 <input value={colors} onChange={(event) => setColors(event.target.value)} placeholder="黑/米白/军绿" />
               </Field>
               <Field label="尺码">
-                <input value={sizes} onChange={(event) => setSizes(event.target.value)} placeholder="S/M/L/XL" />
+                <input value={sizes} onChange={(event) => setSizes(event.target.value)} placeholder="59/66/73/80/90" />
               </Field>
             </div>
             <div className="compact-fields two">
               <Field label="目标人群">
-                <input value={targetAudience} onChange={(event) => setTargetAudience(event.target.value)} placeholder="通勤、轻熟、户外..." />
+                <input value={targetAudience} onChange={(event) => setTargetAudience(event.target.value)} placeholder="新生儿家庭、爬行期、学步期、送礼人群..." />
               </Field>
               <Field label="风格关键词">
                 <input value={styleKeywords} onChange={(event) => setStyleKeywords(event.target.value)} placeholder="极简、复古、学院、都市..." />
@@ -5108,14 +5060,14 @@ function WorkspaceModule() {
             <Field label="封面素材">
               <select value={coverAssetId} onChange={(event) => setCoverAssetId(event.target.value)}>
                 <option value="">不关联封面</option>
-                {gallery.filter((item) => item.type === 'image' && item.dataUrl).slice(0, 100).map((item) => (
+                {gallery.filter((item) => item.type === 'image' && (item.dataUrl || item.filePath)).slice(0, 100).map((item) => (
                   <option key={item.id} value={item.id}>{item.moduleName} / {item.filename}</option>
                 ))}
               </select>
             </Field>
-            {coverAsset?.dataUrl && (
+            {coverAsset && (coverAsset.dataUrl || coverAsset.filePath) && (
               <div className="linked-asset-preview">
-                <img src={coverAsset.dataUrl} alt={coverAsset.filename} />
+                <img src={coverAsset.dataUrl || assetFileUrl(coverAsset.filePath!)} alt={coverAsset.filename} />
                 <span>{coverAsset.filename}</span>
               </div>
             )}
@@ -5139,7 +5091,7 @@ function WorkspaceModule() {
                 const cover = profile.coverAssetId ? gallery.find((item) => item.id === profile.coverAssetId) : null;
                 return (
                   <article className="sku-card" key={profile.id}>
-                    {cover?.dataUrl && <img src={cover.dataUrl} alt={cover.filename} />}
+                    {cover && (cover.dataUrl || cover.filePath) && <img src={cover.dataUrl || assetFileUrl(cover.filePath!)} alt={cover.filename} />}
                     <div className="sku-card-body">
                       <div className="sku-card-head">
                         <div>
@@ -5203,7 +5155,7 @@ function WorkspaceModule() {
         <div className="channel-grid">
           <div className="channel-form">
             <Field label="计划标题">
-              <input value={channelTitle} onChange={(event) => setChannelTitle(event.target.value)} placeholder="例如：羊毛短外套小红书种草首发" />
+              <input value={channelTitle} onChange={(event) => setChannelTitle(event.target.value)} placeholder="例如：纯棉连体衣小红书育儿种草首发" />
             </Field>
             <div className="compact-fields">
               <Field label="渠道">
@@ -5235,7 +5187,7 @@ function WorkspaceModule() {
               </Field>
             </div>
             <Field label="开场钩子">
-              <input value={hook} onChange={(event) => setHook(event.target.value)} placeholder="例如：这件短外套解决秋冬显臃肿的问题" />
+              <input value={hook} onChange={(event) => setHook(event.target.value)} placeholder="例如：这件连体衣把柔软触感和换尿布便利都照顾到了" />
             </Field>
             <Field label="内容方向">
               <textarea value={contentBrief} onChange={(event) => setContentBrief(event.target.value)} placeholder="要讲的卖点、画面、脚本结构、发布注意事项..." />
@@ -5321,7 +5273,7 @@ function WorkspaceModule() {
         <div className="production-grid">
           <div className="production-form">
             <Field label="任务标题">
-              <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：女装主图 3 张、详情页第 2 屏、短视频封面" />
+              <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="例如：连体衣主图 3 张、月龄尺码屏、短视频封面" />
             </Field>
             <div className="compact-fields">
               <Field label="来源模块">
@@ -5436,7 +5388,7 @@ function CommerceRoadmapModule() {
   const [manualColors, setManualColors] = React.useState('');
   const [manualSizes, setManualSizes] = React.useState('');
   const [manualPriceBand, setManualPriceBand] = React.useState('');
-  const [manualAudience, setManualAudience] = React.useState('0-4岁宝宝家庭、宝妈、送礼人群');
+  const [manualAudience, setManualAudience] = React.useState('0-3岁宝宝家庭、宝妈宝爸、送礼人群');
   const [manualSellingPoints, setManualSellingPoints] = React.useState('');
   const [manualSeason, setManualSeason] = React.useState('春夏/秋冬按商品填写');
   const [manualNote, setManualNote] = React.useState('');
@@ -6111,7 +6063,7 @@ ${customPrompt.trim() ? `Additional direction: ${customPrompt.trim()}` : ''}
             </div>
           )}
           <Field label="商品适配补充">
-            <textarea value={adaptDirective} onChange={(event) => setAdaptDirective(event.target.value)} placeholder="例如：改成通勤女装卖点、强调面料质感、压缩成15秒抖音口播节奏..." />
+            <textarea value={adaptDirective} onChange={(event) => setAdaptDirective(event.target.value)} placeholder="例如：改成宝宝连体衣卖点、强调柔软面料和裆扣便利、压缩成15秒抖音口播节奏..." />
           </Field>
           <Field label="分析/适配结果">
             <textarea
@@ -6546,4 +6498,8 @@ function App() {
   );
 }
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<App />);
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <RuntimeErrorBoundary>
+    <App />
+  </RuntimeErrorBoundary>
+);

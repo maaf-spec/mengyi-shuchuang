@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AppProjectArchive, AppSettings, ChannelPlan, GalleryItem, LayoutPreferences, LocalEndpointProfile, LocalModelProfile, LocalPromptTemplate, LocalSkuProfile, PendingAssetUse, ProductionTask, SizeChartColumn, SizeChartRow } from '../types';
 import type { DetailPreset } from '../prompts';
-import { stripLargeBase64FromGallery, saveImageToFile } from '../lib/imageStorage';
+import { releaseGalleryItemData, stripLargeBase64FromGallery, saveImageToFile } from '../lib/imageStorage';
 import {
   builtInModelProfiles,
   defaultLayoutPreferences,
@@ -110,9 +110,10 @@ export const useAppStore = create<AppState>()(
           filePath: filePath || item.filePath,
           sourceImageFilePath: sourceImageFilePath || item.sourceImageFilePath
         };
+        const storedItem = releaseGalleryItemData(next);
         
-        set((state) => ({ gallery: [next, ...state.gallery].slice(0, 100) }));
-        return next;
+        set((state) => ({ gallery: [storedItem, ...state.gallery].slice(0, 100) }));
+        return storedItem;
       },
       sendAssetToModule: (targetModule, item) => {
         if (!item.dataUrl || item.type !== 'image') return;
@@ -277,13 +278,45 @@ export const useAppStore = create<AppState>()(
     }),
     { 
       name: 'cloudatlas-business-lite',
-      serialize: (state: AppState) => {
-        return JSON.stringify({
-          ...state,
-          gallery: stripLargeBase64FromGallery(state.gallery)
-        });
-      }
-    } as any
+      version: 2,
+      migrate: (persistedState: any, version: number) => {
+        if (!persistedState) return persistedState;
+        let nextState = persistedState;
+
+        if (version < 1) {
+          const customModelProfiles = Array.isArray(nextState.modelProfiles)
+            ? nextState.modelProfiles.filter((profile: LocalModelProfile) => !profile.builtin)
+            : [];
+          nextState = {
+            ...nextState,
+            settings: {
+              ...defaultSettings,
+              ...(nextState.settings || {}),
+              imageConstraints: {
+                ...normalizeImageConstraints(nextState.settings?.imageConstraints),
+                babySafety: true
+              }
+            },
+            modelProfiles: [...builtInModelProfiles, ...customModelProfiles].slice(0, 60)
+          };
+        }
+
+        if (version < 2) {
+          nextState = {
+            ...nextState,
+            gallery: stripLargeBase64FromGallery(Array.isArray(nextState.gallery) ? nextState.gallery : []),
+            pendingAssetUses: []
+          };
+        }
+
+        return nextState;
+      },
+      partialize: (state) => ({
+        ...state,
+        gallery: stripLargeBase64FromGallery(state.gallery),
+        pendingAssetUses: []
+      })
+    }
   )
 );
 

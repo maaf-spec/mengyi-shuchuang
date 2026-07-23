@@ -83,7 +83,7 @@ export const moduleMeta: Record<ModuleId, ModuleMeta> = {
   flatlay: { headline: '服装平铺摄影台', summary: '围绕商品图做平铺、细节锁定和电商级质感重建。', chips: ['平铺摄影', '细节锁定', '电商主图'] },
   refclothes: { headline: '参考图换衣生成台', summary: '上传爆款参考图和自己的产品图，生成换衣效果图，只参考构图和氛围，不复制品牌。', chips: ['爆款参考', '换衣生成', '风格迁移'] },
   indoor: { headline: '室内实拍生成台', summary: '把服装参考图转成棚拍、居家、展厅等室内真人实拍图，支持单张和九宫格。', chips: ['真人感', '室内场景', '九宫格'] },
-  outdoor: { headline: '室外拍摄生成台', summary: '生成街拍、花园、通勤、度假和轻户外场景图，保持服装一致性和自然光影。', chips: ['外景光影', '街拍', '九宫格'] },
+  outdoor: { headline: '室外拍摄生成台', summary: '生成亲子社区、花园公园、幼儿园庭院、度假和安全轻户外场景图，保持宝宝月龄、服装和自然光影一致。', chips: ['宝宝外景', '自然光影', '九宫格'] },
   retouch: { headline: '修图工作室', summary: '处理 AI 精修、模特换图、九宫格精修和局部重绘，结果直接进本地资产库。', chips: ['AI 精修', '换图', '局部重绘'] },
   designer: { headline: '款式设计工作台', summary: '把爆款延展、系列设计、印花提取和制版图集中到一个流程里。', chips: ['设计师', '系列化', '印花/制版'] },
   designer2: { headline: '宝宝服饰设计工作台', summary: '针对0-3岁宝宝服饰进行款式设计，支持相似度调节、面料选择、图案变体等定制化选项。', chips: ['宝宝服饰', '款式设计', '面料定制'] },
@@ -99,4 +99,3 @@ export const moduleMeta: Record<ModuleId, ModuleMeta> = {
   tools: { headline: '本地文件工具台', summary: '超分、矢量化和视频合并直接走本地引擎，不经过云端后台。', chips: ['RealESRGAN', 'Vtracer', 'FFmpeg'] },
   settings: { headline: '模型接口配置', summary: '保存你自己的生图、生视频和视觉分析接口，方便多套配置快速切换。', chips: ['接口存档', '自有中转', '本地保存'] }
 };
-

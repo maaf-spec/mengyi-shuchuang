@@ -8,6 +8,8 @@ const requiredFiles = [
   'electron/preload.ts',
   'src/main.tsx',
   'src/babyWorkbench.ts',
+  'src/components/RuntimeErrorBoundary.tsx',
+  'src/lib/imageStorage.ts',
   'src/prompts.ts',
   'src/prompts/catalog.ts',
   'src/store/index.ts',
@@ -19,11 +21,11 @@ const requiredFiles = [
 
 const promptChecks = [
   'GARMENT RETOUCHING & PRECISION FLATLAY TASK',
-  'INDOOR REALISTIC FASHION SHOOT TASK',
-  'OUTDOOR FASHION LOCATION SHOOT TASK',
+  'INDOOR REALISTIC BABY APPAREL SHOOT TASK',
+  'OUTDOOR BABY APPAREL LOCATION SHOOT TASK',
   'RETOUCH STUDIO COMMERCIAL EDIT TASK',
-  'Fashion bestseller extension task',
-  'FASHION COMMERCIAL MAIN IMAGE DESIGN TASK',
+  'Baby apparel bestseller extension task',
+  'BABY APPAREL COMMERCIAL MAIN IMAGE DESIGN TASK',
   'CRITICAL PRODUCT CONSISTENCY',
   'GARMENT FIT & SILHOUETTE CONTROL',
   'buildGarmentFitPrompt',
@@ -34,16 +36,16 @@ const promptChecks = [
   'planningPresets',
   'buildPlanningPresetSlidePrompt',
   'buildPlanningPresetDeckBrief',
-  '极简波西米亚',
+  '宝宝自然原野',
   'detailPresets',
   'buildDetailPresetSlidePrompt',
   'buildDetailPresetDeckBrief',
   'buildDetailLongImageAnalysisPrompt',
-  '优雅黄金田野风',
-  '军绿复古学院风',
-  '羊毛绒感东方简雅',
-  '内衣运动高感科技',
-  '先锋街头全黑暗调',
+  '宝宝暖金田野风',
+  '童趣复古学院风',
+  '宝宝针织东方简雅',
+  '新生儿贴身衣安心说明',
+  '宝宝活力街头',
   'buildThinkingBrainPrompt',
   'buildWorkspacePrompt',
   'videoMasterCases',
@@ -100,6 +102,10 @@ const mainChecks = [
   'video:pickVideos',
   'video:mergeVideos',
   'ffmpeg:check',
+  'render-process-gone',
+  'appendRuntimeLog',
+  'corsEnabled',
+  'asset-file-read-failed',
   'resourcePathWithCandidates',
   'process.resourcesPath',
   'originalResourcesDir',
@@ -127,6 +133,8 @@ const rendererChecks = [
   'mergeVideos',
   'pickVideos',
   'RuntimeBanner',
+  'RuntimeErrorBoundary',
+  'assetFileUrl',
   'AppTopBar',
   'topWorkflowModules',
   'top-workflow-tabs',
@@ -398,9 +406,33 @@ for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCus
 for (const needle of ['imageConstraints', 'normalizeImageConstraints', 'lockConstruction', 'babySafety']) {
   assert(store.includes(needle), `missing image constraint store marker: ${needle}`);
 }
+for (const needle of ['partialize', 'stripLargeBase64FromGallery', 'releaseGalleryItemData', 'version: 2']) {
+  assert(store.includes(needle), `missing runtime stability store marker: ${needle}`);
+}
+assert(!store.includes('serialize:'), 'obsolete Zustand persist serialize option must not be used');
 
 const viteConfig = read('vite.config.ts');
 assert(viteConfig.includes("base: './'"), 'vite base must be relative for Electron file:// builds');
+
+const html = read('index.html');
+assert(html.includes('mengyi-asset:'), 'local asset protocol must be allowed by the content security policy');
+
+const styles = read('src/styles.css');
+for (const needle of [
+  'grid-auto-rows: max-content',
+  'flex: 1 1 0',
+  'aspect-ratio: 1 / 1',
+  'img.asset-preview-image-fit',
+  'img.asset-preview-image-actual',
+  'grid-template-rows: minmax(0, 1fr)',
+  '.main-area:has(.module-keepalive.active > .workbench)',
+  '.module-keepalive.active > .workbench > .controls',
+  '.module-keepalive.active > .workbench > .result-area',
+  '.uploader .upload-actions .btn',
+  'grid-template-columns: 54px minmax(0, 1fr)'
+]) {
+  assert(styles.includes(needle), `missing workspace layout guard: ${needle}`);
+}
 
 const pkg = JSON.parse(read('package.json'));
 for (const script of ['dev:web', 'dev', 'typecheck', 'build', 'start', 'make:portable']) {
