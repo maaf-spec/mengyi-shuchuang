@@ -174,7 +174,7 @@ export function buildVideoMasterStoryboardPrompt(args: {
 - 保持服装/商品识别度、版型一致、卖点顺序清楚。
 - 所有宝宝/幼儿的体型、动作和姿势必须符合月龄；新生儿不得站立，不设计奔跑、攀爬、临街或接触尖锐/细小道具的危险镜头。
 - 每个分镜都要写出镜头意图、字幕关键词和转场意图。
-- 不要加入云端后台、会员、余额、订单、机器码或管理后台相关内容。
+- 画面内容只围绕当前宝宝服饰商品、使用场景、核心卖点和品牌表达。
 
 分镜建议：
 1. 开场钩子
@@ -209,7 +209,7 @@ Editing rhythm: ${selectedCase.video}
 Commercial focus: ${selectedCase.copy}
 
 Keep the storyboard composition, shot order, baby/toddler identity, garment details and commercial intent consistent throughout the full video. Never adultize the child or introduce unsafe movement, props or scenes.
-Do not introduce cloud backend content, membership flows, balance systems, order pages or machine-code binding.
+Keep the full video focused on the product, baby-safe scenes, selling points and brand expression.
 ${custom}
 `.trim();
 }
@@ -233,7 +233,7 @@ export function buildVideoFrameAnalysisPrompt(args: {
 6. 风险检查：哪些点不能照搬，哪些点需要根据新商品调整
 
 要求：
-- 只分析短视频业务内容，不要输出登录、云后台、会员、余额、订单、机器码或管理后台流程。
+- 只分析短视频中的画面、商品、镜头、节奏、文案和转场信息。
 - 如果抽帧不连续，请基于画面合理推断，但要标注“推断”。
 - 输出中文，结构清晰，可直接给运营/视觉/剪辑使用。${custom}
 `.trim();
@@ -263,7 +263,7 @@ ${args.analysisText}
 硬性要求：
 - 新商品必须以上传参考图为准，不能复制原视频商品。
 - 复用镜头时必须重新检查月龄比例、动作能力和场景安全；任何成人化造型或危险动作都必须改成宝宝可安全完成的表现。
-- 只保留可复用的视频结构和节奏，不要输出云后台、会员、余额、订单、机器码或管理后台内容。
+- 只保留适合当前商品的可复用视频结构、镜头节奏和卖点表达。
 - 输出中文为主，图生视频提示词可以英文。${directive}
 `.trim();
 }

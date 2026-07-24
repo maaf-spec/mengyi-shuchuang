@@ -439,7 +439,7 @@ Hard rules:
 - Avoid medical, antibacterial, sleep-improving, therapy or absolute safety claims unless proven by a real uploaded label or document.
 - Output should look like a real Chinese ecommerce detail page, not a plain product photo.
 - Use professional layout, readable text, strong hierarchy and commercial conversion quality.
-- No login, cloud backend, membership, recharge, order, machine-code binding, admin panel or update authorization content.
+- Keep every page focused on product presentation, selling points, sizing, fabric, craftsmanship and shopping guidance.
 - No watermark, no platform logo, no unreadable filler text.
 ${custom}
 `.trim();
@@ -471,7 +471,7 @@ export function buildDetailPresetDeckBrief(args: {
 4. ${Math.max(1, args.pageCount)} 页页面清单，每页写“页面目标 + 关键文案 + 生成注意事项”
 5. 需要补充的参考图
 6. 风险检查清单
-要求：只输出业务详情页内容，不要输出云端后台、会员、余额、订单、机器码或管理后台流程。${custom}
+要求：聚焦商品卖点、页面结构和视觉执行，所有内容必须服务于当前宝宝服饰详情页生产。${custom}
 `.trim();
 }
 
@@ -503,7 +503,7 @@ Return this exact JSON object shape:
 }
 
 Rules:
-- Analyze each visible screen/section top to bottom; do not invent cloud backend, login, membership, balance, order, machine-code or admin features.
+- Analyze each visible screen/section top to bottom and extract only reusable ecommerce detail-page content, layout and visual rules.
 - generationPrompt must be English and production-ready for recreating this template with a new baby apparel product.
 - Adapt any adult model, adult sizing or adult styling from the source into age-appropriate 0-3 baby/toddler content while preserving only the reusable layout and visual system.
 - Keep product replacement logic explicit: a new uploaded product should replace the original product while preserving the template layout.

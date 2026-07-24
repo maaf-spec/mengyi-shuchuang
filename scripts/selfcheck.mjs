@@ -8,6 +8,7 @@ const requiredFiles = [
   'electron/preload.ts',
   'src/main.tsx',
   'src/babyWorkbench.ts',
+  'src/components/AssetLocalEditor.tsx',
   'src/components/RuntimeErrorBoundary.tsx',
   'src/lib/imageStorage.ts',
   'src/prompts.ts',
@@ -367,6 +368,12 @@ for (const needle of promptChecks) {
 for (const needle of roadmapPromptChecks) {
   assert(prompts.includes(needle), `missing roadmap prompt marker: ${needle}`);
 }
+for (const forbidden of [
+  '登录', '会员', '余额', '订单', '充值', '机器码', '云端后台', '云后台', '管理后台', '管理员流程',
+  'cloud backend', 'membership', 'balance system', 'recharge', 'machine-code', 'admin panel'
+]) {
+  assert(!prompts.includes(forbidden), `business prompt contains unrelated platform-system wording: ${forbidden}`);
+}
 
 const babyWorkbench = read('src/babyWorkbench.ts');
 for (const needle of babyWorkbenchChecks) {
@@ -387,6 +394,9 @@ for (const needle of imageConstraintChecks) {
 }
 for (const needle of roadmapRendererChecks) {
   assert(renderer.includes(needle), `missing roadmap renderer marker: ${needle}`);
+}
+for (const needle of ['AssetLocalEditor', 'maskData', 'maskGuideData', '资产库 / 局部修改', '生成局部修改']) {
+  assert(renderer.includes(needle), `missing local asset edit marker: ${needle}`);
 }
 
 const preload = read('electron/preload.ts');
@@ -429,7 +439,10 @@ for (const needle of [
   '.module-keepalive.active > .workbench > .controls',
   '.module-keepalive.active > .workbench > .result-area',
   '.uploader .upload-actions .btn',
-  'grid-template-columns: 54px minmax(0, 1fr)'
+  'grid-template-columns: 54px minmax(0, 1fr)',
+  '.asset-local-editor',
+  '.asset-local-editor-canvas',
+  '.asset-local-editor-panel'
 ]) {
   assert(styles.includes(needle), `missing workspace layout guard: ${needle}`);
 }

@@ -53,6 +53,7 @@ import { buildBabyProductionWorkbenchText } from './babyWorkbench';
 import { assetFileUrl, loadImageFromFile } from './lib/imageStorage';
 import { SizeChartEditor } from './components/SizeChartEditor';
 import { RuntimeErrorBoundary } from './components/RuntimeErrorBoundary';
+import { AssetLocalEditor, type AssetLocalEditPayload } from './components/AssetLocalEditor';
 import { moduleMeta, modules, sidebarGroups, topWorkflowModules, type ModuleId } from './app/moduleRegistry';
 import { AppTopBar } from './components/layout/AppTopBar';
 import { RuntimeBanner } from './components/layout/RuntimeBanner';
@@ -642,7 +643,7 @@ function withImageConstraints(prompt: string, settings: AppSettings): string {
   const lines = [
     '',
     '[GLOBAL IMAGE GENERATION CONSTRAINTS - APPLY TO THIS TASK]',
-    'Use the uploaded reference product as the source of truth. Keep commercial ecommerce realism and do not invent unrelated backend, membership, balance, order, machine-code or admin interface content.',
+    'Use the uploaded reference product as the source of truth and keep the output focused on the requested commercial ecommerce image task.',
     '- Clarity: the final image must be sharp and crystal clear, with clean crisp edges, preserved fine texture and fabric weave details, fully readable in-image text, no compression artifacts, no softness or blurry edges anywhere.',
     constraints.lockColor ? '- Color lock: preserve the exact garment/product color family, saturation, contrast and color blocking from the reference. Do not drift to another color.' : '',
     constraints.lockPattern ? '- Pattern lock: preserve prints, embroidery, logos, graphics, motifs, stripe/check direction, placement, scale and count. Do not remove, mirror, duplicate or simplify them.' : '',
@@ -1086,7 +1087,7 @@ function buildLaunchWaveReport(
     `批次名称：${cleanWaveName}`,
     `计划上新日：${launchDate || '未设置'}`,
     `导出时间：${new Date().toLocaleString()}`,
-    '说明：本作战表基于本地SKU档案、资产库、生产任务和渠道计划生成，不包含账号、会员、余额、订单或云端后台信息。',
+    '说明：本作战表基于当前SKU档案、资产库、生产任务和渠道计划生成。',
     '',
     '## 批次总览',
     `SKU数量：${profiles.length}`,
@@ -1433,7 +1434,7 @@ function buildSkuDeliveryPackage(profiles: LocalSkuProfile[], gallery: GalleryIt
     `SKU数量：${profiles.length}`,
     '',
     '## 批量生产说明',
-    '本文件用于离线交接商品资料、视觉生产底稿和标准任务计划；不包含账号、会员、余额、订单或云端后台信息。',
+    '本文件用于交接商品资料、视觉生产底稿和标准任务计划。',
     ''
   ];
   profiles.forEach((profile, index) => {
@@ -1736,6 +1737,7 @@ const assetUseTargets: Array<{ value: string; label: string; moduleId: ModuleId 
 ];
 
 function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
+  const settings = useAppStore((state) => state.settings);
   const gallery = useAppStore((state) => state.gallery);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const sendAssetToModule = useAppStore((state) => state.sendAssetToModule);
@@ -1766,6 +1768,10 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   const [showExportMenu, setShowExportMenu] = React.useState(false);
   const [compareMode, setCompareMode] = React.useState(false);
   const [upscaleBusyId, setUpscaleBusyId] = React.useState<string | null>(null);
+  const [localEditMode, setLocalEditMode] = React.useState(false);
+  const [localEditImageData, setLocalEditImageData] = React.useState('');
+  const [localEditBusy, setLocalEditBusy] = React.useState(false);
+  const [localEditError, setLocalEditError] = React.useState('');
   const imageRef = React.useRef<HTMLImageElement>(null);
 
   const imageCount = gallery.filter((item) => item.type === 'image').length;
@@ -2016,8 +2022,22 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
     setDisplayCount((prev) => prev + 60);
   };
 
+  const resetLocalEdit = () => {
+    setLocalEditMode(false);
+    setLocalEditImageData('');
+    setLocalEditBusy(false);
+    setLocalEditError('');
+  };
+
+  const closePreview = () => {
+    if (localEditBusy) return;
+    resetLocalEdit();
+    setPreviewItem(null);
+  };
+
   const handlePreview = (item: GalleryItem) => {
     setContextMenu(null);
+    resetLocalEdit();
     const index = filteredGallery.findIndex((i) => i.id === item.id);
     setPreviewIndex(index >= 0 ? index : 0);
     setPreviewItem(item);
@@ -2028,8 +2048,9 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   };
 
   const handlePrevPreview = React.useCallback(() => {
-    if (previewIndex > 0) {
+    if (!localEditMode && previewIndex > 0) {
       const newIndex = previewIndex - 1;
+      resetLocalEdit();
       setPreviewIndex(newIndex);
       setPreviewItem(filteredGallery[newIndex]);
       setZoomLevel(100);
@@ -2037,11 +2058,12 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       setFitMode(true);
       setCompareMode(false);
     }
-  }, [previewIndex, filteredGallery]);
+  }, [previewIndex, filteredGallery, localEditMode]);
 
   const handleNextPreview = React.useCallback(() => {
-    if (previewIndex < filteredGallery.length - 1) {
+    if (!localEditMode && previewIndex < filteredGallery.length - 1) {
       const newIndex = previewIndex + 1;
+      resetLocalEdit();
       setPreviewIndex(newIndex);
       setPreviewItem(filteredGallery[newIndex]);
       setZoomLevel(100);
@@ -2049,7 +2071,107 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
       setFitMode(true);
       setCompareMode(false);
     }
-  }, [previewIndex, filteredGallery]);
+  }, [previewIndex, filteredGallery, localEditMode]);
+
+  const handleOpenLocalEdit = async (item: GalleryItem) => {
+    setContextMenu(null);
+    if (item.type !== 'image') return;
+    const dataUrl = await getImageDataUrl(item);
+    if (!dataUrl) {
+      alert('无法读取这张图片，请重新导入后再试。');
+      return;
+    }
+    const index = filteredGallery.findIndex((candidate) => candidate.id === item.id);
+    setPreviewItem(item);
+    setPreviewIndex(index >= 0 ? index : 0);
+    setZoomLevel(100);
+    setImagePosition({ x: 0, y: 0 });
+    setFitMode(true);
+    setCompareMode(false);
+    setLocalEditImageData(dataUrl);
+    setLocalEditError('');
+    setLocalEditMode(true);
+  };
+
+  const handleLocalEditGenerate = async (payload: AssetLocalEditPayload) => {
+    if (!previewItem || previewItem.type !== 'image' || !localEditImageData) return;
+    const endpointError = assertEndpoint(settings.image, '图像模型');
+    if (endpointError) {
+      setLocalEditError(endpointError);
+      return;
+    }
+
+    const originalItem = previewItem;
+    const finalPrompt = withImageConstraints([
+      '你是专业的宝宝服饰电商图片局部精修师。',
+      '第一张输入图是需要修改的原图；第二张输入图是同一张图片的红色选区定位图。',
+      '红色区域是本次唯一允许修改的位置，选区外的像素、构图和商品信息保持不变。',
+      '修改边缘需要与周围纹理、光影、透视和景深自然衔接，不留下涂抹、拼贴或色差痕迹。',
+      '保持宝宝身份与月龄特征，以及服装版型、颜色、面料、印花、扣子和工艺细节一致。',
+      `本次局部修改要求：${payload.instruction}`
+    ].join('\n'), settings);
+
+    setLocalEditBusy(true);
+    setLocalEditError('');
+    try {
+      const response = await window.cloudatlas.editImage({
+        ...endpointPayload(settings.image),
+        prompt: finalPrompt,
+        imageData: localEditImageData,
+        imageDatas: [payload.maskGuideData],
+        maskData: payload.maskData,
+        size: `${payload.width}x${payload.height}`,
+        resolution: settings.imageResolution,
+        thinkingMode: settings.thinkingMode,
+        background: 'opaque',
+        outputFormat: 'png'
+      });
+      if (!response.success || !response.images?.[0]) {
+        throw new Error(response.error || '图像接口没有返回局部修改结果');
+      }
+
+      const resultDataUrl = response.images[0];
+      const resultSize = await readImageSize(resultDataUrl).catch(() => ({
+        width: payload.width,
+        height: payload.height
+      }));
+      const baseName = originalItem.filename.replace(/\.[^/.]+$/, '');
+      const nextItem = await addGalleryItem({
+        type: 'image',
+        moduleName: '资产库 / 局部修改',
+        filename: `${baseName}_局部修改_${Date.now()}.png`,
+        dataUrl: resultDataUrl,
+        prompt: finalPrompt,
+        width: resultSize.width,
+        height: resultSize.height,
+        targetSize: `${payload.width}x${payload.height}`,
+        targetResolution: settings.imageResolution,
+        sourceImageDataUrl: originalItem.filePath ? undefined : localEditImageData,
+        sourceImageFilePath: originalItem.filePath,
+        sourceImageFilename: originalItem.filename,
+        sourceImageLabel: '局部修改原图',
+        tags: Array.from(new Set([...(originalItem.tags || []), '局部修改'])),
+        note: [originalItem.note, `局部修改：${payload.instruction}`].filter(Boolean).join('\n')
+      });
+
+      setAssetType('image');
+      setModuleFilter('all');
+      setFavoriteOnly(false);
+      setQuery('');
+      setPreviewIndex(0);
+      setPreviewItem(nextItem);
+      setLocalEditMode(false);
+      setLocalEditImageData('');
+      setCompareMode(true);
+      setFitMode(true);
+      setZoomLevel(100);
+      setImagePosition({ x: 0, y: 0 });
+    } catch (error) {
+      setLocalEditError(error instanceof Error ? error.message : '局部修改失败，请重试');
+    } finally {
+      setLocalEditBusy(false);
+    }
+  };
 
   const handleZoomIn = () => {
     setFitMode(false);
@@ -2074,7 +2196,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   };
 
   const handleWheel = (event: React.WheelEvent) => {
-    if (previewItem?.type === 'image') {
+    if (!localEditMode && previewItem?.type === 'image') {
       event.preventDefault();
       setFitMode(false);
       const delta = event.deltaY > 0 ? -25 : 25;
@@ -2155,17 +2277,22 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!previewItem) return;
+      if (localEditBusy) return;
+      if (localEditMode) {
+        if (event.key === 'Escape') resetLocalEdit();
+        return;
+      }
       if (event.key === 'ArrowLeft') {
         handlePrevPreview();
       } else if (event.key === 'ArrowRight') {
         handleNextPreview();
       } else if (event.key === 'Escape') {
-        setPreviewItem(null);
+        closePreview();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [previewItem, previewIndex]);
+  }, [previewItem, previewIndex, localEditMode, localEditBusy]);
 
   const handleToggleFavorite = (item: GalleryItem) => {
     setContextMenu(null);
@@ -2183,7 +2310,7 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
         <div>
           <span className="eyebrow">生成结果</span>
           <h2>本地资产库</h2>
-          <p>图片、视频、文案会按九宫格沉淀到这里，可滚动预览、放大、下载和引用。</p>
+          <p>图片、视频、文案会沉淀到这里，可滚动预览、局部修改、放大、下载和引用。</p>
         </div>
         <div className="asset-head-actions">
           <button className="btn" type="button" onClick={importLocalImages} title="导入图片">
@@ -2322,6 +2449,11 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
             </button>
           )}
           {contextMenu.item.type === 'image' && (contextMenu.item.dataUrl || contextMenu.item.filePath) && (
+            <button className="asset-context-menu-item" type="button" onClick={() => void handleOpenLocalEdit(contextMenu.item)}>
+              <Wand2 size={14} className="icon" /> 局部修改
+            </button>
+          )}
+          {contextMenu.item.type === 'image' && (contextMenu.item.dataUrl || contextMenu.item.filePath) && (
             <button className="asset-context-menu-item" type="button" onClick={() => exportPsdAsset(contextMenu.item)} disabled={psdBusyId === contextMenu.item.id}>
               <Layers size={14} className="icon" /> {psdBusyId === contextMenu.item.id ? '生成中' : 'PSD'}
             </button>
@@ -2354,11 +2486,11 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
         </div>
       )}
       {previewItem && (
-        <div className="asset-preview-modal" role="dialog" aria-modal="true" onClick={() => setPreviewItem(null)}>
+        <div className="asset-preview-modal" role="dialog" aria-modal="true" onClick={closePreview}>
           <div className="asset-preview-shell" onClick={(event) => event.stopPropagation()} onWheel={handleWheel} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp} onMouseMove={handleMouseMove}>
             <div className="asset-preview-head">
               <div className="asset-preview-info">
-                <button className="asset-preview-nav" type="button" onClick={handlePrevPreview} disabled={previewIndex === 0} title="上一张 (←)">
+                <button className="asset-preview-nav" type="button" onClick={handlePrevPreview} disabled={localEditMode || previewIndex === 0} title="上一张 (←)">
                   <ChevronLeft size={20} />
                 </button>
                 <div className="asset-preview-details">
@@ -2366,12 +2498,12 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                   <span>{previewIndex + 1} / {filteredGallery.length}</span>
                   <span>{previewItem.moduleName}</span>
                 </div>
-                <button className="asset-preview-nav" type="button" onClick={handleNextPreview} disabled={previewIndex === filteredGallery.length - 1} title="下一张 (→)">
+                <button className="asset-preview-nav" type="button" onClick={handleNextPreview} disabled={localEditMode || previewIndex === filteredGallery.length - 1} title="下一张 (→)">
                   <ChevronRight size={20} />
                 </button>
               </div>
               <div className="result-actions">
-                {previewItem.type === 'image' && (
+                {previewItem.type === 'image' && !localEditMode && (
                   <>
                     <button className="asset-action-btn" type="button" onClick={handleZoomOut} title="缩小 (-)">
                       <Minus size={14} />
@@ -2392,9 +2524,12 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                     <button className="asset-action-btn" type="button" disabled={upscaleBusyId === previewItem.id} onClick={() => handleUpscale(previewItem)} title="高清增强">
                       <Sparkles size={14} />
                     </button>
+                    <button className="asset-action-btn asset-local-edit-trigger" type="button" onClick={() => void handleOpenLocalEdit(previewItem)} title="局部修改">
+                      <Wand2 size={14} />
+                    </button>
                   </>
                 )}
-                {previewItem.type === 'image' && (
+                {previewItem.type === 'image' && !localEditMode && (
                   <div className="asset-export-menu-container">
                     <button className="asset-action-btn asset-export-menu-trigger" type="button" onClick={() => setShowExportMenu(!showExportMenu)} title="导出格式">
                       <Save size={14} />
@@ -2414,18 +2549,27 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                     )}
                   </div>
                 )}
-                {previewItem.type === 'image' && (previewItem.dataUrl || previewItem.filePath) && (
+                {previewItem.type === 'image' && !localEditMode && (previewItem.dataUrl || previewItem.filePath) && (
                   <button className="asset-action-btn" type="button" disabled={psdBusyId === previewItem.id} onClick={() => exportPsdAsset(previewItem)} title="PSD">
                     <Layers size={14} />
                   </button>
                 )}
-                <button className="btn ghost" type="button" onClick={() => setPreviewItem(null)} title="关闭 (ESC)">
+                <button className="btn ghost" type="button" onClick={closePreview} disabled={localEditBusy} title="关闭 (ESC)">
                   <X size={14} />
                 </button>
               </div>
             </div>
             <div className="asset-preview-body">
-              {previewItem.type === 'image' && (previewItem.dataUrl || previewItem.filePath) && (
+              {localEditMode && localEditImageData ? (
+                <AssetLocalEditor
+                  imageDataUrl={localEditImageData}
+                  filename={previewItem.filename}
+                  busy={localEditBusy}
+                  error={localEditError}
+                  onCancel={resetLocalEdit}
+                  onGenerate={handleLocalEditGenerate}
+                />
+              ) : previewItem.type === 'image' && (previewItem.dataUrl || previewItem.filePath) ? (
                 <PreviewImageContent
                   item={previewItem}
                   compareMode={compareMode}
@@ -2436,9 +2580,11 @@ function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => void }) {
                   isDragging={isDragging}
                   handleMouseDown={handleMouseDown}
                 />
-              )}
-              {previewItem.type === 'video' && (previewItem.dataUrl || previewItem.filePath) && <video src={previewItem.dataUrl || assetFileUrl(previewItem.filePath!)} controls autoPlay />}
-              {previewItem.text && <pre>{previewItem.text}</pre>}
+              ) : previewItem.type === 'video' && (previewItem.dataUrl || previewItem.filePath) ? (
+                <video src={previewItem.dataUrl || assetFileUrl(previewItem.filePath!)} controls autoPlay />
+              ) : previewItem.text ? (
+                <pre>{previewItem.text}</pre>
+              ) : null}
             </div>
           </div>
         </div>
@@ -6356,7 +6502,7 @@ function SettingsModule() {
       </section>
       <section className="settings-section">
         <h3>本地项目归档</h3>
-        <p className="section-note">导出/导入当前业务数据，包括资产库、商品/SKU档案、发布/渠道计划、详情页自定义预设、模特档案、业务指令模板、生产任务看板和本地模型配置；不连接云端后台。</p>
+        <p className="section-note">导出/导入当前业务数据，包括资产库、商品/SKU档案、发布/渠道计划、详情页自定义预设、模特档案、业务指令模板、生产任务看板和本地模型配置；归档文件保存在本机，可用于项目迁移与恢复。</p>
         <div className="diagnostic-toolbar">
           <button className="btn" type="button" onClick={saveProjectArchive}>
             <Save size={16} /> 导出项目归档

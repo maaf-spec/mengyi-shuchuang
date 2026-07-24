@@ -46,7 +46,7 @@ const workflow: WorkflowItem[] = [
   { id: 'workspace', step: '12', title: '生产看板', text: '整理素材看板、任务拆解、生产流程、结果编排和交付说明。', icon: Network },
   { id: 'commerce', step: '13', title: '业务增强路线', text: '按 1.0.2 到 1.0.9 逐项补齐婴幼儿专项、上架资料、交付检查、详情区块和发布日历。', icon: PackageCheck },
   { id: 'video', step: '14', title: '短视频故事板', text: '按本地视频大师案例生成故事板，再把故事板或首图提交到你自己的视频模型中转接口。', icon: Film },
-  { id: 'tools', step: '15', title: '本地后处理工具', text: 'RealESRGAN 超分、Vtracer 矢量化、FFmpeg 合并视频，不依赖云端后台。', icon: Wrench }
+  { id: 'tools', step: '15', title: '本地后处理工具', text: '使用 RealESRGAN 超分、Vtracer 矢量化和 FFmpeg 视频处理提升交付素材质量。', icon: Wrench }
 ];
 
 export function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
@@ -123,4 +123,3 @@ export function HomeModule({ onSelect }: { onSelect: (id: ModuleId) => void }) {
     </div>
   );
 }
-

@@ -273,7 +273,7 @@ export function buildPlanningPrompt(args: {
 品牌/店铺定位：${brand}
 季节/周期：${season}
 资源约束：${budget}
-原则：优先给出能落地的商品、视觉、拍摄和内容生产安排；不要加入会员、后台、充值、机器码等平台系统内容。`;
+原则：聚焦商品、视觉、拍摄和内容生产，输出能直接执行的业务安排。`;
 
   switch (args.task) {
     case 'launch_plan':
@@ -379,7 +379,7 @@ Output requirements:
 - Use professional fashion planning presentation layout, readable Chinese text, clean hierarchy and commercial brand quality.
 - If reference images are provided, keep product/category/style cues consistent with them.
 - Any child shown must have age-appropriate 0-3 body proportions, posture and safe surroundings; never use adult models or adultized styling.
-- Do not include login, cloud backend, membership, balance, recharge, order, machine-code binding, admin panel or update authorization content.
+- Keep every slide focused on baby apparel planning, product strategy, visual direction, shooting and content execution.
 - No watermark, no fake platform logo, no unreadable placeholder gibberish.
 ${custom}
 `.trim();
@@ -417,7 +417,7 @@ export function buildPlanningPresetDeckBrief(args: {
 5. ${preset.screenCount} 页页面清单，每页写“页面目标 + 关键文案 + 生成注意事项”
 6. 需要补充的参考图
 7. 风险检查清单
-要求：只输出业务企划内容，不要输出云端后台、会员、余额、订单、机器码或管理后台流程。${custom}
+要求：聚焦商品企划、视觉路线和页面生产，所有建议必须能直接用于当前宝宝服饰项目。${custom}
 `.trim();
 }
 
@@ -499,8 +499,8 @@ export function buildWorkspacePrompt(args: {
 }): string {
   const project = args.projectName.trim() || '服装视觉项目';
   const custom = args.customPrompt.trim() ? `\n项目补充：${args.customPrompt.trim()}` : '';
-  const base = `你是元域工作台的本地业务编排助手。项目：${project}
-请把上传素材、业务目标和当前生产模块整理成可执行看板。不要输出云端后台、会员、余额、机器码、订单或管理员流程。`;
+  const base = `你是萌衣数创的业务编排助手。项目：${project}
+请把上传素材、业务目标和当前生产模块整理成可执行的项目看板。`;
 
   switch (args.task) {
     case 'task_breakdown':
