@@ -397,6 +397,12 @@ function imageResultFromPayload(data: any): any {
   const images = extractGeneratedImages(data);
   const text = extractText(data);
   if (images.length === 0) {
+    // 服务端以 HTTP 200 返回错误体时，先把错误原文透出，避免用“没有图片”掩盖真实原因。
+    const apiError = (data as any)?.error;
+    const apiMessage = typeof apiError === 'string' ? apiError : apiError?.message;
+    if (typeof apiMessage === 'string' && apiMessage.trim()) {
+      return { success: false, images: [], text, error: apiMessage, raw: data };
+    }
     return {
       success: false,
       images: [],
@@ -540,6 +546,34 @@ async function generateImageViaChatCompletions(params: any, headers: Record<stri
   return imageResultFromPayload(data);
 }
 
+function isMuseImageModel(model: string): boolean {
+  // muse2api 的 /v1/chat/completions 是纯文本对话、不出图，muse 模型的改图要走 /v1/images/edits。
+  return String(model || '').toLowerCase().includes('muse');
+}
+
+async function generateImageViaEdits(params: any, prompt: string, referenceImages: string[], model: string): Promise<any> {
+  const form = new FormData();
+  form.set('model', model);
+  form.set('prompt', prompt);
+  form.set('response_format', 'b64_json');
+  if (params.size || params.aspectRatio) form.set('size', params.size || params.aspectRatio);
+  referenceImages.forEach((image, index) => {
+    const info = dataUrlInfo(image);
+    const ext = extensionFromMime(info.mime, 'png');
+    form.append('image', new Blob([info.buffer], { type: info.mime }), `ref-${index + 1}.${ext}`);
+  });
+  // 注意：multipart 由 fetch 自动加 boundary，不要在这里设 Content-Type。
+  const data = await requestJsonCandidates(endpointCandidates(params.baseUrl, ['/v1/images/edits', '/images/edits']), () => ({
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      Accept: 'application/json'
+    },
+    body: form
+  }));
+  return imageResultFromPayload(data);
+}
+
 async function generateImage(params: any): Promise<any> {
   const baseUrl = normalizeBaseUrl(params.baseUrl);
   if (!baseUrl) throw new Error('请先在设置中配置图像模型 Base URL');
@@ -552,6 +586,10 @@ async function generateImage(params: any): Promise<any> {
     Accept: 'application/json'
   };
 
+  if (referenceImages.length > 0 && isMuseImageModel(model)) {
+    // muse 模型有参考图时走 /v1/images/edits，chat 接口不出图。
+    return generateImageViaEdits({ ...params, baseUrl }, prompt, referenceImages, model);
+  }
   if (referenceImages.length > 0 || usesChatImageGeneration(model, params)) {
     const sizeHint = params.size ? `\nImage size: ${params.size}.` : '';
     return generateImageViaChatCompletions({ ...params, baseUrl }, headers, prompt + sizeHint, referenceImages, model);
@@ -577,6 +615,12 @@ async function generateImage(params: any): Promise<any> {
 async function editImage(params: any): Promise<any> {
   const baseUrl = normalizeBaseUrl(params.baseUrl);
   if (!baseUrl) throw new Error('请先在设置中配置图像编辑 Base URL');
+  const model = params.model || 'gpt-image-1';
+  const images = [params.imageData, ...(params.imageDatas || [])].filter(Boolean);
+  if (isMuseImageModel(model)) {
+    // muse 模型的改图走 /v1/images/edits，chat 接口不出图。
+    return generateImageViaEdits({ ...params, baseUrl }, params.prompt || '', images, model);
+  }
   const data = await requestJsonCandidates(endpointCandidates(baseUrl, ['/v1/chat/completions', '/chat/completions', '/api/v1/chat/completions']), () => ({
     method: 'POST',
     headers: {
@@ -585,8 +629,8 @@ async function editImage(params: any): Promise<any> {
       Accept: 'application/json'
     },
     body: JSON.stringify({
-      model: params.model || 'gpt-image-1',
-      messages: buildChatMessages(params.prompt || '', [params.imageData, ...(params.imageDatas || [])].filter(Boolean), params.systemInstruction),
+      model,
+      messages: buildChatMessages(params.prompt || '', images, params.systemInstruction),
       modalities: ['text', 'image'],
       stream: false,
       mask: params.maskData,
