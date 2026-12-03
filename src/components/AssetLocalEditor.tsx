@@ -319,7 +319,7 @@ export function AssetLocalEditor(props: AssetLocalEditorProps) {
         <div className="asset-local-editor-rules">
           <strong>自动保护</strong>
           <p>仅修改红色选区，选区外保持不变。</p>
-          <p>保持宝宝、服装版型、颜色、面料、印花和商品细节一致。</p>
+          <p>保持人物、服装版型、纯色颜色、面料质感和商品细节一致。</p>
         </div>
 
         {props.error && <div className="asset-local-editor-error">{props.error}</div>}

@@ -5,6 +5,7 @@ export type Option<T extends string = string> = {
   value?: T;
   label: string;
   name?: string;
+  disabled?: boolean;
 };
 
 export function optionValue<T extends string>(option: Option<T>): T {
@@ -32,7 +33,7 @@ export function SelectField<T extends string>(props: {
         {props.options.map((option) => {
           const value = optionValue(option);
           return (
-            <option key={value} value={value}>
+            <option key={value} value={value} disabled={option.disabled}>
               {option.label || option.name}
             </option>
           );

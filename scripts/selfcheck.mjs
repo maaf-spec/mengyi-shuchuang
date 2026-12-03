@@ -7,7 +7,31 @@ const requiredFiles = [
   'electron/main.ts',
   'electron/preload.ts',
   'src/main.tsx',
-  'src/babyWorkbench.ts',
+  'src/lib/reports/production.ts',
+  'src/lib/reports/sku.ts',
+  'src/lib/reports/channel.ts',
+  'src/lib/media.ts',
+  'src/lib/detailAnalysis.ts',
+  'src/lib/generation.ts',
+  'src/components/assets/AssetThumbnail.tsx',
+  'src/components/assets/ResultPanel.tsx',
+  'src/modules/tools/ToolsModule.tsx',
+  'src/modules/thinking/ThinkingBrainModule.tsx',
+  'src/modules/content/ContentDesignModule.tsx',
+  'src/modules/poster/PosterModule.tsx',
+  'src/modules/copywriting/CopywritingModule.tsx',
+  'src/modules/indoor/IndoorModule.tsx',
+  'src/modules/outdoor/OutdoorModule.tsx',
+  'src/modules/retouch/RetouchModule.tsx',
+  'src/modules/flatlay/FlatlayModule.tsx',
+  'src/modules/refclothes/RefClothesSwapModule.tsx',
+  'src/modules/planning/PlanningBrainModule.tsx',
+  'src/modules/settings/SettingsModule.tsx',
+  'src/modules/video/VideoModule.tsx',
+  'src/modules/detail/DetailModule.tsx',
+  'src/modules/workspace/WorkspaceModule.tsx',
+  'src/App.tsx',
+  'src/familyWorkbench.ts',
   'src/components/AssetLocalEditor.tsx',
   'src/components/RuntimeErrorBoundary.tsx',
   'src/lib/imageStorage.ts',
@@ -22,11 +46,11 @@ const requiredFiles = [
 
 const promptChecks = [
   'GARMENT RETOUCHING & PRECISION FLATLAY TASK',
-  'INDOOR REALISTIC BABY APPAREL SHOOT TASK',
-  'OUTDOOR BABY APPAREL LOCATION SHOOT TASK',
+  'INDOOR REALISTIC FAMILY BASICS SHOOT TASK',
+  'OUTDOOR FAMILY BASICS LOCATION SHOOT TASK',
   'RETOUCH STUDIO COMMERCIAL EDIT TASK',
-  'Baby apparel bestseller extension task',
-  'BABY APPAREL COMMERCIAL MAIN IMAGE DESIGN TASK',
+  'Family basics bestseller extension task',
+  'FAMILY BASICS COMMERCIAL MAIN IMAGE DESIGN TASK',
   'CRITICAL PRODUCT CONSISTENCY',
   'GARMENT FIT & SILHOUETTE CONTROL',
   'buildGarmentFitPrompt',
@@ -37,16 +61,16 @@ const promptChecks = [
   'planningPresets',
   'buildPlanningPresetSlidePrompt',
   'buildPlanningPresetDeckBrief',
-  '宝宝自然原野',
+  '全家暖调家居企划',
   'detailPresets',
   'buildDetailPresetSlidePrompt',
   'buildDetailPresetDeckBrief',
   'buildDetailLongImageAnalysisPrompt',
-  '宝宝暖金田野风',
-  '童趣复古学院风',
-  '宝宝针织东方简雅',
-  '新生儿贴身衣安心说明',
-  '宝宝活力街头',
+  '暖绒奶油保暖风',
+  '纯棉居家舒适风',
+  '德绒发热科技风',
+  '全家基础简装实惠风',
+  '盒装礼盒高端风',
   'buildThinkingBrainPrompt',
   'buildWorkspacePrompt',
   'videoMasterCases',
@@ -55,32 +79,61 @@ const promptChecks = [
   'buildVideoFrameAnalysisPrompt',
   'buildVideoProductAdaptPrompt',
   '输出必须是一张',
-  'storyboard image'
+  'storyboard image',
+  // 阶段二 B 波新增标记：详情按品类预设 / 视频 12 类 / 平铺与参考图要点
+  '保暖套装详情（秋衣秋裤/加绒）',
+  '夏季套装详情（短袖短裤）',
+  '单品详情（T恤/背心/秋裤/保暖裤）',
+  'detailToneSkins',
+  '{{克重数值}}',
+  'main_video',
+  'fabric_stretch',
+  'fleece_reveal',
+  'onbody_show',
+  'gift_unboxing',
+  'gifting_scene',
+  'durationRange',
+  'subtitleStyle',
+  'videoSubtitleGuideline',
+  'FLATLAY PRODUCT ACCURACY',
+  'buildRefClothesSwapPrompt',
+  'FIXED NEGATIVE TAIL',
+  // 主图点击标准并入（点击率提升大师口径，适配舒衣品类）：首图结构/拍摄组合/手机端可读/配色与文案
+  'mainImageStructures',
+  'shootCombos',
+  'MAIN IMAGE CLICK STANDARD',
+  '200PX READABILITY VETO',
+  'MAIN-IMAGE / FIRST-SCREEN CONSISTENCY',
+  'COPY & NUMBERS RULE',
+  'SHOOT COMBO'
 ];
 
 const roadmapPromptChecks = [
-  'babyClothingCategories',
-  'babyAgeSizePresets',
-  'babySafetyChecklist',
-  'buildBabyClothingPrompt',
-  'buildPlatformListingPack',
-  'buildDeliveryGapReport',
-  'buildDetailBlockLibraryText',
-  'buildMainImageShotSpecText',
-  'buildConsistencyCheckText',
-  'buildSkuColorSizeMatrixText',
-  'buildArtMaterialReviewBoardText',
-  'buildChannelPublishingCalendarText'
+  'familyClothingCategories',
+  'familySizePresets',
+  'fabricOptions',
+  'fabricWeightTiers',
+  'buildDetailAiAnalysisPrompt',
+  'text2imgTemplates',
+  'buildText2ImagePrompt'
 ];
 
-const babyWorkbenchChecks = [
-  '0-3岁宝宝服饰电商生产工作台',
-  'buildBabyProductionWorkbenchText',
-  '生成后质检表',
-  '宝宝服饰详情页模板',
+const familyWorkbenchChecks = [
+  'familyProductionStandards',
+  '白底平铺主图',
+  '颜色一致性',
+  '首屏：商品定位',
   '颜色不偏',
   '版型不变',
-  '方便上架'
+  '方便上架',
+  // 主图点击标准并入：质检否决项/结构配色/主图详情一致/文案规范/拍摄组合
+  '主图手机端可读性',
+  '200px',
+  '70:25:5',
+  '图骗点击',
+  '文案规范',
+  '五种首图结构',
+  '拍摄组合覆盖'
 ];
 
 const mainChecks = [
@@ -308,24 +361,12 @@ const imageConstraintChecks = [
   '颜色锁定',
   '图案/印花锁定',
   '结构件锁定',
-  '婴幼儿/童装安全',
+  '全家穿着得体与安全',
   'extraNegative',
   'GLOBAL IMAGE GENERATION CONSTRAINTS'
 ];
 
-const roadmapRendererChecks = [
-  'CommerceRoadmapModule',
-  'commerceFeatureOptions',
-  '婴幼儿服装专项模式',
-  '平台上架资料包',
-  '交付缺口检查',
-  '详情页区块库',
-  '主图规范 + 一致性检查',
-  'SKU颜色尺码矩阵',
-  '美工素材对照板',
-  '渠道发布日历',
-  '业务增强'
-];
+
 
 const preloadChecks = [
   'openProjectArchive',
@@ -375,9 +416,9 @@ for (const forbidden of [
   assert(!prompts.includes(forbidden), `business prompt contains unrelated platform-system wording: ${forbidden}`);
 }
 
-const babyWorkbench = read('src/babyWorkbench.ts');
-for (const needle of babyWorkbenchChecks) {
-  assert(babyWorkbench.includes(needle), `missing baby workbench marker: ${needle}`);
+const familyWorkbench = read('src/familyWorkbench.ts');
+for (const needle of familyWorkbenchChecks) {
+  assert(familyWorkbench.includes(needle), `missing family workbench marker: ${needle}`);
 }
 
 const main = read('electron/main.ts');
@@ -391,9 +432,6 @@ for (const needle of rendererChecks) {
 }
 for (const needle of imageConstraintChecks) {
   assert(renderer.includes(needle), `missing image constraint marker: ${needle}`);
-}
-for (const needle of roadmapRendererChecks) {
-  assert(renderer.includes(needle), `missing roadmap renderer marker: ${needle}`);
 }
 for (const needle of ['AssetLocalEditor', 'maskData', 'maskGuideData', '资产库 / 局部修改', '生成局部修改']) {
   assert(renderer.includes(needle), `missing local asset edit marker: ${needle}`);
@@ -413,7 +451,7 @@ const store = readTree('src/store');
 for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'width', 'height', 'targetSize', 'layout', 'updateLayout', 'normalizeLayoutPreferences', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive']) {
   assert(store.includes(needle), `missing store marker: ${needle}`);
 }
-for (const needle of ['imageConstraints', 'normalizeImageConstraints', 'lockConstruction', 'babySafety']) {
+for (const needle of ['imageConstraints', 'normalizeImageConstraints', 'lockConstruction', 'familySafety']) {
   assert(store.includes(needle), `missing image constraint store marker: ${needle}`);
 }
 for (const needle of ['partialize', 'stripLargeBase64FromGallery', 'releaseGalleryItemData', 'version: 2']) {
@@ -425,7 +463,7 @@ const viteConfig = read('vite.config.ts');
 assert(viteConfig.includes("base: './'"), 'vite base must be relative for Electron file:// builds');
 
 const html = read('index.html');
-assert(html.includes('mengyi-asset:'), 'local asset protocol must be allowed by the content security policy');
+assert(html.includes('shuyi-asset:'), 'local asset protocol must be allowed by the content security policy');
 
 const styles = read('src/styles.css');
 for (const needle of [

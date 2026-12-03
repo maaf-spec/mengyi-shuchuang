@@ -1,0 +1,625 @@
+import React from 'react';
+import { SizeChartEditor } from '../../components/SizeChartEditor';
+import { Field, SelectField } from '../../components/forms/FormControls';
+import { ImagePicker, LogoPicker, PromptPreview, PromptTemplatePanel, WorkbenchResultArea, buildLogoContext, buildReferenceImageContext, buildSizeChartContext, ratioOptions, runTextAnalysis, useGenerateState, withImageConstraints } from '../../components/module/ModuleKit';
+import { assertEndpoint, endpointPayload, ratioToSize } from '../../lib/client';
+import { createDetailPresetFromAnalysis, normalizeDetailDisplayType, splitDetailLongImage, stitchDetailLongImage } from '../../lib/detailAnalysis';
+import { parseJsonObject, saveTextContent } from '../../lib/media';
+import { detailPresets } from '../../prompts/catalog';
+import type { DetailPreset, DetailPresetScreen } from '../../prompts/catalog';
+import { buildDetailAiAnalysisPrompt, buildDetailLongImageAnalysisPrompt, buildDetailPresetDeckBrief, buildDetailPresetSlidePrompt } from '../../prompts/image';
+import { useAppStore } from '../../store';
+import type { LogoAsset, Ratio, UploadedImage } from '../../types';
+import { Brain, Eraser, ImagePlus, LayoutDashboard, Plus, Save, Sparkles, Wand2, X } from 'lucide-react';
+
+export function DetailModule() {
+  const settings = useAppStore((state) => state.settings);
+  const addGalleryItem = useAppStore((state) => state.addGalleryItem);
+  const customDetailPresets = useAppStore((state) => state.customDetailPresets);
+  const addCustomDetailPreset = useAppStore((state) => state.addCustomDetailPreset);
+  const removeCustomDetailPreset = useAppStore((state) => state.removeCustomDetailPreset);
+  const state = useGenerateState();
+  const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [logo, setLogo] = React.useState<LogoAsset | null>(null);
+  const [templateImages, setTemplateImages] = React.useState<UploadedImage[]>([]);
+  const [presetId, setPresetId] = React.useState(detailPresets[0].id);
+  const [screenNumber, setScreenNumber] = React.useState('1');
+  const [ratio, setRatio] = React.useState<Ratio>('9:16');
+  const [language, setLanguage] = React.useState('Simplified Chinese');
+  const [customPrompt, setCustomPrompt] = React.useState('');
+  const [resultText, setResultText] = React.useState('');
+  const [detailSlideImages, setDetailSlideImages] = React.useState<Array<{ screenIndex: number; label: string; dataUrl: string; filename: string }>>([]);
+  const [presetEditor, setPresetEditor] = React.useState<DetailPreset | null>(null);
+  const sizeColumns = useAppStore((state) => state.sizeColumns);
+  const sizeRows = useAppStore((state) => state.sizeRows);
+  const updateSizeColumns = useAppStore((state) => state.updateSizeColumns);
+  const updateSizeRows = useAppStore((state) => state.updateSizeRows);
+  const BLANK_PRESET_ID = 'blank_custom';
+  
+  const blankPreset: DetailPreset = {
+    id: BLANK_PRESET_ID,
+    name: '空白自定义',
+    overallStyle: '',
+    suitableCategories: '',
+    screenCount: 1,
+    colorPalette: '',
+    suggestedRefInfo: '',
+    screens: [
+      {
+        index: 1,
+        label: '首屏',
+        style: '',
+        design: '',
+        copywriting: '',
+        layout: '',
+        displayType: 'hero',
+        generationPrompt: ''
+      }
+    ]
+  };
+  
+  const allDetailPresets = React.useMemo(() => [blankPreset, ...customDetailPresets, ...detailPresets], [customDetailPresets]);
+  const selectedPreset = allDetailPresets.find((preset) => preset.id === presetId) || allDetailPresets[0] || detailPresets[0];
+  const selectedIsCustom = customDetailPresets.some((preset) => preset.id === selectedPreset.id) || presetId === BLANK_PRESET_ID;
+  const screenIndex = Math.max(0, Math.min(selectedPreset.screens.length - 1, Number(screenNumber) - 1 || 0));
+  const selectedScreen = selectedPreset.screens[screenIndex] || selectedPreset.screens[0];
+  const deckBriefPrompt = buildDetailPresetDeckBrief({
+    presetId,
+    preset: selectedPreset,
+    ratio,
+    pageCount: selectedPreset.screenCount,
+    customPrompt
+  });
+  const slidePrompt = buildDetailPresetSlidePrompt({
+    presetId,
+    preset: selectedPreset,
+    screenIndex,
+    ratio,
+    customPrompt,
+    language
+  });
+  const prompt = `${deckBriefPrompt}\n\n--- 当前详情页生图指令 ---\n${slidePrompt}`;
+
+  React.useEffect(() => {
+    setPresetEditor(JSON.parse(JSON.stringify(selectedPreset)) as DetailPreset);
+  }, [selectedPreset.id]);
+
+  const editedScreen = presetEditor?.screens[screenIndex] || selectedScreen;
+  const updatePresetEditor = (patch: Partial<DetailPreset>) => {
+    setPresetEditor((current) => current ? { ...current, ...patch } : current);
+  };
+  const updatePresetScreenEditor = (patch: Partial<DetailPreset['screens'][number]>) => {
+    setPresetEditor((current) => {
+      if (!current) return current;
+      const screens = current.screens.map((screen, index) => index === screenIndex ? { ...screen, ...patch } : screen);
+      return { ...current, screens };
+    });
+  };
+
+  const addScreen = () => {
+    setPresetEditor((current) => {
+      if (!current) return current;
+      const newIndex = current.screens.length + 1;
+      const newScreen: DetailPresetScreen = {
+        index: newIndex,
+        label: `第${newIndex}屏`,
+        style: '',
+        design: '',
+        copywriting: '',
+        layout: '',
+        displayType: 'product',
+        generationPrompt: ''
+      };
+      return { ...current, screens: [...current.screens, newScreen], screenCount: current.screens.length + 1 };
+    });
+  };
+
+  const removeScreen = (index: number) => {
+    setPresetEditor((current) => {
+      if (!current || current.screens.length <= 1) return current;
+      const newScreens = current.screens.filter((_, i) => i !== index);
+      const renumberedScreens = newScreens.map((screen, i) => ({ ...screen, index: i + 1 }));
+      return { ...current, screens: renumberedScreens, screenCount: renumberedScreens.length };
+    });
+    const screenLen = presetEditor?.screens.length || 1;
+    if (screenIndex >= screenLen - 1) {
+      setScreenNumber(String(Math.max(1, screenLen - 1)));
+    }
+  };
+
+  const saveEditedDetailPreset = () => {
+    if (!presetEditor) return;
+    const now = Date.now();
+    const nextPreset: DetailPreset = {
+      ...presetEditor,
+      id: selectedIsCustom ? presetEditor.id : `custom_detail_edit_${now}`,
+      name: presetEditor.name.trim() || `自定义详情页预设 ${new Date().toLocaleString()}`,
+      screenCount: presetEditor.screens.length
+    };
+    addCustomDetailPreset(nextPreset);
+    setPresetId(nextPreset.id);
+    setResultText(`已保存详情页预设：${nextPreset.name}\n页面数量：${nextPreset.screenCount}`);
+    state.setMessage(selectedIsCustom ? '已保存自定义详情页预设修改' : '已另存为自定义详情页预设');
+  };
+
+  const generateBrief = () => runTextAnalysis({
+    settings,
+    state,
+    images,
+    logo,
+    sizeColumns,
+    sizeRows,
+    prompt: deckBriefPrompt,
+    moduleName: `详情页说明 / ${selectedPreset.name}`,
+    filenamePrefix: `detail_brief_${selectedPreset.id}`,
+    addGalleryItem,
+    setResultText,
+    requireImages: false,
+    message: '正在生成详情页生产说明...'
+  });
+
+  const analyzeProductPlan = async () => {
+    if (!images || images.length === 0) {
+      state.setError('请先上传产品参考图，再进行 AI 分析。');
+      return;
+    }
+    state.setBusy(true);
+    state.setError('');
+    state.setMessage('正在进行 AI 产品方案分析...');
+    try {
+      const analysisPrompt = buildDetailAiAnalysisPrompt({
+        presetName: selectedPreset.name,
+        presetScreens: selectedPreset.screens.map(s => ({
+          index: s.index,
+          label: s.label,
+          displayType: s.displayType
+        }))
+      });
+      const finalPrompt = analysisPrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows);
+      const referenceImages = [...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
+      const res = await window.cloudatlas.analyzeImage({
+        ...endpointPayload(settings.vision),
+        prompt: finalPrompt,
+        referenceImages,
+        images: referenceImages
+      });
+      
+      if (!res.success || !res.text?.trim()) {
+        throw new Error(res.error || 'AI 分析没有返回内容');
+      }
+      
+      const resultText = res.text;
+
+      let templateParseSuccess = false;
+      let templateName = '';
+      let templateScreenCount = 0;
+      let templateScreenLabels: string[] = [];
+
+      const jsonStart = resultText.indexOf('DETAIL_TEMPLATE_JSON_START');
+      const jsonEnd = resultText.indexOf('DETAIL_TEMPLATE_JSON_END');
+      if (jsonStart !== -1 && jsonEnd !== -1 && jsonEnd > jsonStart) {
+        try {
+          const jsonStr = resultText.substring(jsonStart + 'DETAIL_TEMPLATE_JSON_START'.length, jsonEnd).trim();
+          const templateData = JSON.parse(jsonStr);
+          
+          if (templateData && templateData.screens && Array.isArray(templateData.screens)) {
+            const nextPreset: DetailPreset = {
+              id: `ai_detail_${Date.now()}`,
+              name: templateData.name || `AI生成模板 ${new Date().toLocaleString()}`,
+              overallStyle: templateData.overallStyle || '',
+              suitableCategories: templateData.suitableCategories || '',
+              colorPalette: templateData.colorPalette || '',
+              suggestedRefInfo: templateData.suggestedRefInfo || '',
+              screenCount: templateData.screens.length,
+              screens: templateData.screens.map((screen: any, idx: number) => ({
+                index: screen.index || idx + 1,
+                label: screen.label || `屏幕 ${idx + 1}`,
+                style: screen.style || '',
+                design: screen.design || '',
+                copywriting: screen.copywriting || '',
+                layout: screen.layout || '',
+                displayType: normalizeDetailDisplayType(screen.displayType),
+                generationPrompt: screen.generationPrompt || ''
+              }))
+            };
+
+            addCustomDetailPreset(nextPreset);
+            setPresetId(nextPreset.id);
+            setScreenNumber('1');
+            
+            templateParseSuccess = true;
+            templateName = nextPreset.name;
+            templateScreenCount = nextPreset.screenCount;
+            templateScreenLabels = nextPreset.screens.map(s => s.label);
+          }
+        } catch (parseErr) {
+          console.warn('AI 模板 JSON 解析失败:', parseErr);
+        }
+      }
+
+      let displayText = resultText;
+      if (jsonStart !== -1 && jsonEnd !== -1) {
+        displayText = resultText.substring(0, jsonStart).trim();
+      }
+
+      if (templateParseSuccess) {
+        displayText += `\n\n---\n\n【AI 生成详情页模板】\n模板名称：${templateName}\n屏幕数量：${templateScreenCount}\n屏幕列表：\n${templateScreenLabels.map((label, idx) => `${idx + 1}. ${label}`).join('\n')}`;
+      } else if (jsonStart !== -1) {
+        displayText += `\n\n---\n\n【提示】AI 已完成分析，但模板结构解析失败，请重新分析或手动复制方案。`;
+      }
+
+      setResultText(displayText);
+      addGalleryItem({
+        type: 'text',
+        moduleName: '详情页 AI 分析',
+        filename: `detail_ai_plan_${Date.now()}.txt`,
+        text: resultText,
+        prompt: finalPrompt,
+        tags: ['详情页', 'AI分析']
+      });
+      state.setMessage(templateParseSuccess ? `AI 产品方案分析完成，已生成模板：${templateName}` : 'AI 产品方案分析完成');
+    } catch (err) {
+      state.setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      state.setBusy(false);
+    }
+  };
+
+  const analyzeTemplateImage = async () => {
+    const endpoint = settings.vision;
+    const endpointError = assertEndpoint(endpoint, '视觉/文本模型');
+    if (endpointError) {
+      state.setError(endpointError);
+      return;
+    }
+    if (templateImages.length === 0) {
+      state.setError('请先上传一张详情页长图模板');
+      return;
+    }
+
+    state.setBusy(true);
+    state.setError('');
+    const analysisPrompt = buildDetailLongImageAnalysisPrompt();
+    try {
+      state.setMessage('正在切分详情页长图...');
+      const slices = await splitDetailLongImage(templateImages[0].dataUrl);
+      state.setMessage(`已切分 ${slices.length} 段，正在分析模板结构...`);
+      const res = await window.cloudatlas.analyzeImage({
+        ...endpointPayload(endpoint),
+        prompt: analysisPrompt,
+        images: slices,
+        temperature: 0.2
+      });
+      if (!res.success || !res.text?.trim()) {
+        throw new Error(res.error || '视觉模型没有返回模板结构');
+      }
+      const parsed = parseJsonObject<any>(res.text);
+      const nextPreset = createDetailPresetFromAnalysis(parsed);
+      addCustomDetailPreset(nextPreset);
+      setPresetId(nextPreset.id);
+      setScreenNumber('1');
+      const summary = [
+        `已创建自定义详情页预设：${nextPreset.name}`,
+        `页面数量：${nextPreset.screenCount}`,
+        `整体风格：${nextPreset.overallStyle}`,
+        `适用品类：${nextPreset.suitableCategories}`,
+        `色彩系统：${nextPreset.colorPalette}`,
+        '',
+        ...nextPreset.screens.map((screen) => `${screen.index}. ${screen.label} - ${screen.layout}`)
+      ].join('\n');
+      setResultText(summary);
+      addGalleryItem({
+        type: 'text',
+        moduleName: '详情页自定义预设',
+        filename: `detail_preset_${nextPreset.id}_${Date.now()}.json`,
+        text: JSON.stringify(nextPreset, null, 2),
+        prompt: analysisPrompt
+      });
+      state.setMessage(`自定义预设「${nextPreset.name}」已创建，可直接生成当前屏或全套`);
+    } catch (error) {
+      state.setError(error instanceof Error ? error.message : '详情页长图分析失败');
+    } finally {
+      state.setBusy(false);
+    }
+  };
+
+  const generateSlides = async (indexes: number[]) => {
+    const endpoint = settings.image;
+    const endpointError = assertEndpoint(endpoint, '图像模型');
+    if (endpointError) {
+      state.setError(endpointError);
+      return;
+    }
+    if (images.length === 0) {
+      state.setError('请上传产品参考图');
+      return;
+    }
+
+    state.setBusy(true);
+    state.setError('');
+    const nextSlides: Array<{ screenIndex: number; label: string; dataUrl: string; filename: string }> = [];
+    for (let index = 0; index < indexes.length; index += 1) {
+      const pageIndex = indexes[index];
+      const screen = selectedPreset.screens[pageIndex] || selectedPreset.screens[0];
+      const pagePrompt = buildDetailPresetSlidePrompt({
+        presetId,
+        preset: selectedPreset,
+        screenIndex: pageIndex,
+        ratio,
+        customPrompt,
+        language
+      });
+      const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows), settings);
+      state.setMessage(`正在生成详情页 ${index + 1}/${indexes.length}：${screen.label}`);
+      const referenceImages = [...images.map((img) => img.dataUrl)];
+      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
+      const res = await window.cloudatlas.generateImage({
+        ...endpointPayload(endpoint),
+        prompt: finalPrompt,
+        referenceImages,
+        aspectRatio: ratio,
+        size: ratioToSize(ratio, settings.imageResolution),
+        resolution: settings.imageResolution,
+        thinkingMode: settings.thinkingMode
+      });
+      if (!res.success || !res.images?.[0]) {
+        state.setBusy(false);
+        state.setError(res.error || `第 ${screen.index} 屏生成失败`);
+        return;
+      }
+      const filename = `detail_${selectedPreset.id}_${String(screen.index).padStart(2, '0')}_${Date.now()}.png`;
+      await addGalleryItem({
+        type: 'image',
+        moduleName: `详情页 / ${selectedPreset.name}`,
+        filename,
+        dataUrl: res.images[0],
+        prompt: finalPrompt,
+        targetSize: ratioToSize(ratio, settings.imageResolution),
+        targetResolution: settings.imageResolution,
+        sourceImageDataUrl: images[0]?.dataUrl,
+        sourceImageFilename: images[0]?.filename,
+        sourceImageLabel: '原始参考图'
+      });
+      nextSlides.push({
+        screenIndex: pageIndex,
+        label: `${screen.index}. ${screen.label}`,
+        dataUrl: res.images[0],
+        filename
+      });
+    }
+    setDetailSlideImages((current) => {
+      const merged = [
+        ...current.filter((item) => !nextSlides.some((slide) => slide.screenIndex === item.screenIndex)),
+        ...nextSlides
+      ];
+      return merged.sort((a, b) => a.screenIndex - b.screenIndex);
+    });
+    state.setBusy(false);
+    state.setMessage(indexes.length > 1 ? '详情页全套生成完成，已进入右侧资产库' : '当前详情页生成完成，已进入右侧资产库');
+  };
+
+  const stitchGeneratedSlides = async () => {
+    if (detailSlideImages.length < 2) {
+      state.setError('请先生成至少 2 屏详情页图片');
+      return;
+    }
+    state.setBusy(true);
+    state.setError('');
+    state.setMessage('正在拼接详情页长图...');
+    try {
+      const dataUrl = await stitchDetailLongImage(detailSlideImages.map((slide) => slide.dataUrl));
+      await addGalleryItem({
+        type: 'image',
+        moduleName: `详情页长图 / ${selectedPreset.name}`,
+        filename: `detail_long_${selectedPreset.id}_${Date.now()}.png`,
+        dataUrl,
+        prompt: deckBriefPrompt
+      });
+      state.setMessage('详情页长图已拼接完成，并进入右侧本地资产库');
+    } catch (error) {
+      state.setError(error instanceof Error ? error.message : '详情页长图拼接失败');
+    } finally {
+      state.setBusy(false);
+    }
+  };
+
+  return (
+    <div className="workbench">
+      <section className="module-card controls">
+        <div className="module-title"><h2>详情页</h2></div>
+        <div className="process-strip" aria-label="业务流程">
+          <span><b>01</b> 产品图</span>
+          <span><b>02</b> 原项目预设</span>
+          <span><b>03</b> 单页/全套</span>
+          <span><b>04</b> 入库</span>
+        </div>
+        <ImagePicker images={images} setImages={setImages} label="上传产品参考图" targetModule="详情页产品图" />
+        <LogoPicker logo={logo} setLogo={setLogo} />
+        <div className="size-chart-section">
+          <details>
+            <summary>尺码表</summary>
+            <SizeChartEditor
+              columns={sizeColumns}
+              rows={sizeRows}
+              onColumnsChange={updateSizeColumns}
+              onRowsChange={updateSizeRows}
+            />
+          </details>
+        </div>
+        <div className="field">
+          <span>详情页长图模板（可选）</span>
+          <ImagePicker images={templateImages} setImages={setTemplateImages} max={1} label="上传详情页长图" targetModule="详情页长图模板" />
+        </div>
+        <SelectField
+          label="详情页预设"
+          value={presetId}
+          options={allDetailPresets.map((preset) => ({
+            value: preset.id,
+            label: `${customDetailPresets.some((item) => item.id === preset.id) ? '自定义 · ' : ''}${preset.name} · ${preset.screenCount}屏`
+          }))}
+          onChange={(value) => {
+            setPresetId(value);
+            setScreenNumber('1');
+          }}
+        />
+        <div className="field">
+          <button type="button" onClick={analyzeProductPlan} className="btn primary">
+            <Sparkles size={14} /> AI 分析产品方案
+          </button>
+        </div>
+        <pre className="status-box">
+          {[
+            `整体风格：${selectedPreset.overallStyle}`,
+            `适用品类：${selectedPreset.suitableCategories}`,
+            `色彩系统：${selectedPreset.colorPalette}`,
+            `参考素材：${selectedPreset.suggestedRefInfo}`,
+            `当前页面：${selectedScreen.index}. ${selectedScreen.label}`,
+            `页面结构：${selectedScreen.layout}`,
+            `文案槽位：${selectedScreen.copywriting}`
+          ].join('\n')}
+        </pre>
+        {presetEditor && (
+          <div className="detail-preset-editor">
+            <div className="panel-header compact">
+              <strong>识别模板可编辑区</strong>
+              <span>{selectedIsCustom ? '保存后覆盖当前自定义预设' : '内置预设会另存为自定义预设'}</span>
+            </div>
+            <div className="detail-editor-grid">
+              <Field label="预设名称">
+                <input value={presetEditor.name} onChange={(event) => updatePresetEditor({ name: event.target.value })} />
+              </Field>
+              <Field label="适用品类">
+                <input value={presetEditor.suitableCategories} onChange={(event) => updatePresetEditor({ suitableCategories: event.target.value })} />
+              </Field>
+            </div>
+            <Field label="整体风格">
+              <textarea value={presetEditor.overallStyle} onChange={(event) => updatePresetEditor({ overallStyle: event.target.value })} />
+            </Field>
+            <div className="detail-editor-grid">
+              <Field label="色彩系统">
+                <input value={presetEditor.colorPalette} onChange={(event) => updatePresetEditor({ colorPalette: event.target.value })} />
+              </Field>
+              <Field label="参考素材建议">
+                <input value={presetEditor.suggestedRefInfo} onChange={(event) => updatePresetEditor({ suggestedRefInfo: event.target.value })} />
+              </Field>
+            </div>
+            <div className="detail-editor-grid">
+              <Field label="当前页标题">
+                <input value={editedScreen.label} onChange={(event) => updatePresetScreenEditor({ label: event.target.value })} />
+              </Field>
+              <Field label="展示类型">
+                <select value={editedScreen.displayType} onChange={(event) => updatePresetScreenEditor({ displayType: event.target.value as DetailPreset['screens'][number]['displayType'] })}>
+                  {['model', 'product', 'text', 'graphic', 'hero', 'detail', 'size', 'styling', 'brand'].map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </Field>
+            </div>
+            <Field label="当前页版式结构">
+              <textarea value={editedScreen.layout} onChange={(event) => updatePresetScreenEditor({ layout: event.target.value })} />
+            </Field>
+            <Field label="当前页文案槽位">
+              <textarea value={editedScreen.copywriting} onChange={(event) => updatePresetScreenEditor({ copywriting: event.target.value })} />
+            </Field>
+            <Field label="当前页生图指令">
+              <textarea value={editedScreen.generationPrompt} onChange={(event) => updatePresetScreenEditor({ generationPrompt: event.target.value })} />
+            </Field>
+            <div className="detail-screen-actions">
+              <button className="btn" type="button" onClick={addScreen}>
+                <Plus size={16} /> 新增屏幕
+              </button>
+              {presetEditor && presetEditor.screens.length > 1 && (
+                <button className="btn ghost" type="button" onClick={() => removeScreen(screenIndex)}>
+                  <X size={16} /> 删除当前屏幕
+                </button>
+              )}
+            </div>
+            <button className="btn" type="button" onClick={saveEditedDetailPreset}>
+              <Save size={16} /> 保存预设修改
+            </button>
+          </div>
+        )}
+        <SelectField
+          label="详情页屏幕"
+          value={String(selectedScreen.index)}
+          options={selectedPreset.screens.map((screen) => ({ value: String(screen.index), label: `${screen.index}. ${screen.label}` }))}
+          onChange={setScreenNumber}
+        />
+        <SelectField
+          label="输出比例"
+          value={ratio}
+          options={ratioOptions()}
+          onChange={setRatio}
+        />
+        <SelectField
+          label="文字语言"
+          value={language}
+          options={[
+            { value: 'Simplified Chinese', label: '中文' },
+            { value: 'English', label: '英文' },
+            { value: 'Chinese primary + English subtitle', label: '中英双语' }
+          ]}
+          onChange={setLanguage}
+        />
+        <Field label="卖点/补充要求"><textarea value={customPrompt} onChange={(event) => setCustomPrompt(event.target.value)} /></Field>
+        <PromptTemplatePanel scope="详情页" label="详情页补充" value={customPrompt} onApply={setCustomPrompt} />
+        <div className="actions">
+          <button className="btn" type="button" disabled={state.busy || templateImages.length === 0} onClick={analyzeTemplateImage}>
+            <Brain size={17} /> 分析长图生成预设
+          </button>
+          <button className="btn primary" type="button" disabled={state.busy} onClick={generateBrief}>
+            <Wand2 size={17} /> {state.busy ? '生成中...' : '生成详情页说明'}
+          </button>
+          <button className="btn" type="button" disabled={state.busy} onClick={() => void generateSlides([screenIndex])}>
+            <ImagePlus size={17} /> 生成当前屏
+          </button>
+          <button className="btn" type="button" disabled={state.busy} onClick={() => void generateSlides(selectedPreset.screens.map((_, index) => index))}>
+            <LayoutDashboard size={17} /> 批量生成全套
+          </button>
+          <button className="btn" type="button" disabled={!resultText} onClick={() => saveTextContent(resultText, `detail_brief_${selectedPreset.id}_${Date.now()}.txt`)}>
+            <Save size={17} /> 保存文本
+          </button>
+          {selectedIsCustom && (
+            <button className="btn ghost" type="button" disabled={state.busy} onClick={() => {
+              removeCustomDetailPreset(selectedPreset.id);
+              setPresetId(detailPresets[0].id);
+              setScreenNumber('1');
+            }}>
+              <Eraser size={17} /> 删除自定义预设
+            </button>
+          )}
+        </div>
+        {detailSlideImages.length > 0 && (
+          <div className="detail-stitch-panel">
+            <div className="panel-header compact">
+              <strong>已生成详情页屏幕</strong>
+              <span>{detailSlideImages.length} 屏</span>
+            </div>
+            <div className="detail-slide-strip">
+              {detailSlideImages.map((slide) => (
+                <button className="detail-slide-card" type="button" key={`${slide.screenIndex}_${slide.filename}`} title={slide.filename}>
+                  <img src={slide.dataUrl} alt={slide.label} />
+                  <span>{slide.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="actions">
+              <button className="btn" type="button" disabled={state.busy || detailSlideImages.length < 2} onClick={stitchGeneratedSlides}>
+                <LayoutDashboard size={17} /> 拼接详情页长图
+              </button>
+              <button className="btn ghost" type="button" disabled={state.busy} onClick={() => setDetailSlideImages([])}>
+                <Eraser size={17} /> 清空待拼接
+              </button>
+            </div>
+          </div>
+        )}
+        {state.error && <div className="alert error">{state.error}</div>}
+        {state.message && <div className="alert ok">{state.message}</div>}
+        <details className="prompt-details">
+          <summary>查看当前详情页指令</summary>
+          <PromptPreview prompt={prompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows)} />
+        </details>
+      </section>
+      <WorkbenchResultArea moduleName="详情页" busy={state.busy} message={state.message} liveText={resultText} />
+    </div>
+  );
+}

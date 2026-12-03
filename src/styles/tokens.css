@@ -1,0 +1,80 @@
+/* 舒衣数创 · 设计令牌（颜色/阴影/圆角/间距/字号）——全应用样式只准引用这里的变量 */
+:root {
+  color-scheme: light;
+  --bg: #F9F7F5;
+  --panel: #FFFFFF;
+  --panel-2: #FBFAF7;
+  --line: #EBE6DD;
+  --line-2: #DFD7CA;
+  --text: #333333;
+  --muted: #665C56;
+  --muted-2: #9B8F84;
+  --accent: #FF8C42;
+  --accent-2: #E57A35;
+  --accent-3: #FFC099;
+  --danger: #F56C6C;
+  --success: #67C23A;
+  --warning: #E6A23C;
+  --info: #409EFF;
+
+  /* 表面与语义浅底（由全文件散落 hex 收敛而来，值与原字面量逐一相同） */
+  --panel-hover: #FFF8F0;
+  --panel-warm: #FFF9F2;
+  --text-inverse: #FFFFFF;
+  --placeholder: #B8ADA0;
+  --track: #E9E6E1;
+  --accent-soft: #FFF4E8;
+  --accent-soft-2: #FFEFE5;
+  --accent-soft-3: #FFEBE5;
+  --accent-strong: #C94D28;
+  --accent-line: #F1DCC7;
+  --danger-soft: #FFEBEE;
+  --danger-soft-2: #FFECEC;
+  --danger-soft-3: #FFF1F0;
+  --danger-strong: #C62828;
+  --danger-light: #E57373;
+  --danger-line: #F8C9CC;
+  --danger-border: #F4C5C1;
+  --success-soft: #E8F5E9;
+  --success-strong: #2E7D32;
+  --success-line: #C8E6C9;
+  --overlay: rgba(15, 17, 16, .5);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --shadow-glow: 0 0 0 3px rgba(255, 140, 66, 0.18);
+
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --radius-full: 50%;
+
+  /* 间距阶梯（4 的倍数）：新写样式只准用阶梯值 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* 字号阶梯：全应用只准用这组档位 */
+  --fs-10: 10px;
+  --fs-11: 11px;
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-15: 15px;
+  --fs-16: 16px;
+  --fs-18: 18px;
+  --fs-20: 20px;
+  --fs-22: 22px;
+  --fs-24: 24px;
+  --fs-26: 26px;
+
+  --font: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+}

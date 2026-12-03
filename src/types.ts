@@ -23,7 +23,7 @@ export interface ImageConstraintSettings {
   lockPattern: boolean;
   lockConstruction: boolean;
   cleanCommercial: boolean;
-  babySafety: boolean;
+  familySafety: boolean;
   qualityReport: boolean;
   extraNegative: string;
 }
@@ -83,6 +83,7 @@ export interface GalleryItem {
   filename: string;
   dataUrl?: string;
   filePath?: string;
+  thumbnailPath?: string;
   text?: string;
   prompt: string;
   favorite?: boolean;
@@ -225,7 +226,7 @@ export interface CloudAtlasApi {
   openImages(): Promise<{ success: boolean; cancelled?: boolean; files?: UploadedImage[]; error?: string }>;
   openProjectArchive(): Promise<{ success: boolean; cancelled?: boolean; filename?: string; content?: string; error?: string }>;
   saveFile(params: unknown): Promise<{ success: boolean; cancelled?: boolean; path?: string; error?: string }>;
-  saveFileSilent?(params: { dataUrl?: string; defaultName?: string; format?: string; content?: string }): Promise<{ success: boolean; path?: string; error?: string }>;
+  saveFileSilent?(params: { dataUrl?: string; defaultName?: string; format?: string; content?: string }): Promise<{ success: boolean; path?: string; thumbnailPath?: string; error?: string }>;
   saveAssetFile(params: unknown): Promise<any>;
   readAssetFile(params: { filePath?: string; path?: string; mimeType?: string }): Promise<{ success: boolean; dataUrl?: string; error?: string }>;
   getAssetInfo(params: { filePath?: string; path?: string; mimeType?: string }): Promise<any>;

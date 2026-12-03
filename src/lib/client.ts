@@ -16,7 +16,7 @@ function failedVideoResult() {
 }
 
 function saveInBrowser(params: any): Promise<{ success: boolean; path?: string; error?: string }> {
-  const defaultName = params?.defaultName || `cloudatlas_${Date.now()}.txt`;
+  const defaultName = params?.defaultName || `shuyi_${Date.now()}.txt`;
   const content = params?.content ?? params?.dataUrl ?? '';
   const blob = String(content).startsWith('data:')
     ? undefined

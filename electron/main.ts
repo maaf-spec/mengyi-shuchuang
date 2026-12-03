@@ -12,11 +12,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const workspaceRoot = path.resolve(__dirname, '..', '..');
 const originalResourcesDir = path.resolve(workspaceRoot, 'resources');
-const assetProtocol = 'mengyi-asset';
+const assetProtocol = 'shuyi-asset';
 let assetProtocolRegistered = false;
 
 function resolveDevUserDataDir(): string {
-  const explicitDir = process.env.MENGYI_USER_DATA_DIR?.trim();
+  const explicitDir = process.env.SHUYI_USER_DATA_DIR?.trim();
   if (explicitDir) return explicitDir;
   if (!process.env.VITE_DEV_SERVER_URL) return '';
   const devDataRoot = path.join(workspaceRoot, '.dev-user-data');
@@ -197,7 +197,7 @@ function createImageThumbnail(buffer: Buffer, targetPath: string): string | unde
 }
 
 function tmpPath(ext: string): string {
-  return path.join(os.tmpdir(), `mengyi_${Date.now()}_${Math.random().toString(16).slice(2)}.${ext.replace(/^\./, '')}`);
+  return path.join(os.tmpdir(), `shuyi_${Date.now()}_${Math.random().toString(16).slice(2)}.${ext.replace(/^\./, '')}`);
 }
 
 function writeDataUrlToTemp(dataUrl: string, ext = 'png'): string {
@@ -734,13 +734,14 @@ async function pollVideo(params: any): Promise<any> {
 
 async function saveDataUrlSilent(params: any): Promise<any> {
   try {
-    const defaultName = params.defaultName || `mengyi_${Date.now()}.${params.format || 'png'}`;
+    const defaultName = params.defaultName || `shuyi_${Date.now()}.${params.format || 'png'}`;
     const safeName = safeFileName(path.basename(defaultName, path.extname(defaultName)), `asset_${Date.now()}`);
     const ext = path.extname(defaultName).slice(1) || params.format || 'png';
     const today = new Date().toISOString().slice(0, 10);
     const assetDir = appDataPath('local-assets', 'generated', today);
     const filePath = path.join(assetDir, `${safeName}_${Date.now()}.${ext}`);
 
+    let imageBuffer: Buffer | undefined;
     if (params.content) {
       fs.writeFileSync(filePath, params.content, 'utf8');
     } else if (/^https?:\/\//i.test(String(params.dataUrl || ''))) {
@@ -748,18 +749,30 @@ async function saveDataUrlSilent(params: any): Promise<any> {
       if (!response.ok) throw new Error(`下载远程文件失败：HTTP ${response.status}`);
       const bytes = Buffer.from(await response.arrayBuffer());
       fs.writeFileSync(filePath, bytes);
+      imageBuffer = bytes;
     } else {
       const base64 = String(params.dataUrl || '').includes(',') ? String(params.dataUrl || '').split(',')[1] : String(params.dataUrl || '');
-      fs.writeFileSync(filePath, Buffer.from(base64, 'base64'));
+      imageBuffer = Buffer.from(base64, 'base64');
+      fs.writeFileSync(filePath, imageBuffer);
     }
-    return { success: true, path: filePath };
+    // 图片类静默保存同步生成 480px 缩略图，供资产库列表优先加载（老数据无此字段时前端回退原图）
+    let thumbnailPath: string | undefined;
+    if (imageBuffer && /^(png|jpe?g|webp|bmp|gif)$/i.test(ext)) {
+      try {
+        const thumbnailDir = appDataPath('local-assets', 'thumbnails', today);
+        thumbnailPath = createImageThumbnail(imageBuffer, path.join(thumbnailDir, `${safeName}_${Date.now()}.png`));
+      } catch {
+        thumbnailPath = undefined;
+      }
+    }
+    return { success: true, path: filePath, thumbnailPath };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
 async function saveDataUrl(params: any): Promise<any> {
-  const defaultName = params.defaultName || `mengyi_${Date.now()}.${params.format || 'png'}`;
+  const defaultName = params.defaultName || `shuyi_${Date.now()}.${params.format || 'png'}`;
   const result = await dialog.showSaveDialog({ defaultPath: defaultName });
   if (result.canceled || !result.filePath) return { success: false, cancelled: true };
   if (params.content) {
@@ -797,7 +810,7 @@ async function openFiles(): Promise<any> {
 async function openProjectArchive(): Promise<any> {
   const result = await dialog.showOpenDialog({
     properties: ['openFile'],
-    filters: [{ name: '萌衣数创项目归档', extensions: ['json'] }]
+    filters: [{ name: '舒衣数创项目归档', extensions: ['json'] }]
   });
   if (result.canceled || !result.filePaths[0]) return { success: false, cancelled: true };
   const filePath = result.filePaths[0];
@@ -998,7 +1011,7 @@ async function exportPsdAsset(params: any): Promise<any> {
     throw new Error('PSD 导出失败：图片尺寸无效');
   }
   const sourcePixels = normalizePixelData(params?.imageData || params);
-  const defaultBase = safeFileName(String(params?.filename || `mengyi_psd_${Date.now()}`).replace(/\.[^.]+$/, ''), 'mengyi_psd');
+  const defaultBase = safeFileName(String(params?.filename || `shuyi_psd_${Date.now()}`).replace(/\.[^.]+$/, ''), 'shuyi_psd');
   const result = await dialog.showSaveDialog({
     defaultPath: `${defaultBase}.psd`,
     filters: [{ name: 'Photoshop Document', extensions: ['psd'] }]
@@ -1006,7 +1019,7 @@ async function exportPsdAsset(params: any): Promise<any> {
   if (result.canceled || !result.filePath) return { success: false, cancelled: true };
 
   const promptNote = [
-    `Module: ${params?.moduleName || '萌衣数创素材'}`,
+    `Module: ${params?.moduleName || '舒衣数创素材'}`,
     `Source file: ${params?.filename || defaultBase}`,
     params?.tags?.length ? `Tags: ${params.tags.join(', ')}` : '',
     params?.note ? `Note: ${params.note}` : '',
@@ -1067,7 +1080,7 @@ async function exportAssetPack(params: any): Promise<any> {
     title: '选择素材包导出目录'
   });
   if (result.canceled || !result.filePaths[0]) return { success: false, cancelled: true };
-  const rootDir = path.join(result.filePaths[0], safeFileName(params?.folderName || `mengyi_asset_pack_${Date.now()}`, 'mengyi_asset_pack'));
+  const rootDir = path.join(result.filePaths[0], safeFileName(params?.folderName || `shuyi_asset_pack_${Date.now()}`, 'shuyi_asset_pack'));
   fs.mkdirSync(rootDir, { recursive: true });
   fs.mkdirSync(path.join(rootDir, 'images'), { recursive: true });
   fs.mkdirSync(path.join(rootDir, 'videos'), { recursive: true });
@@ -1294,7 +1307,7 @@ function registerIpc(): void {
 
 function createWindow(): void {
   const win = new BrowserWindow({
-    title: '萌衣数创',
+    title: '舒衣数创',
     width: 1440,
     height: 920,
     minWidth: 1180,
@@ -1329,7 +1342,7 @@ function createWindow(): void {
 
     void dialog.showMessageBox(win, {
       type: 'warning',
-      title: '萌衣数创运行恢复',
+      title: '舒衣数创运行恢复',
       message: '界面进程连续异常，程序需要重新启动。',
       detail: '素材和项目数据仍保存在本机。重新启动后可继续工作。',
       buttons: ['重新启动', '稍后处理'],
@@ -1348,7 +1361,7 @@ function createWindow(): void {
     if (!isMainFrame) return;
     appendRuntimeLog('did-fail-load', { errorCode, errorDescription, validatedURL });
   });
-  const recoveryFile = process.env.MENGYI_STATE_RECOVERY_FILE?.trim();
+  const recoveryFile = process.env.SHUYI_STATE_RECOVERY_FILE?.trim();
   let recoveryApplied = false;
   win.webContents.on('did-finish-load', () => {
     if (recoveryApplied || !recoveryFile || !fs.existsSync(recoveryFile)) return;
@@ -1357,7 +1370,7 @@ function createWindow(): void {
       const persistedState = fs.readFileSync(recoveryFile, 'utf8');
       JSON.parse(persistedState);
       void win.webContents.executeJavaScript(`
-        localStorage.setItem('cloudatlas-business-lite', ${JSON.stringify(persistedState)});
+        localStorage.setItem('shuyi-business', ${JSON.stringify(persistedState)});
         window.location.reload();
       `).catch((error) => appendRuntimeLog('state-recovery-failed', String(error)));
       appendRuntimeLog('state-recovery-applied', { recoveryFile });

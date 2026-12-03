@@ -2,16 +2,21 @@ import type { GalleryItem } from '../types';
 
 const ASSET_DIR = 'assets';
 
-export async function saveImageToFile(dataUrl: string, filename: string): Promise<string | null> {
+export interface SavedImageFile {
+  path: string;
+  thumbnailPath?: string;
+}
+
+export async function saveImageToFile(dataUrl: string, filename: string): Promise<SavedImageFile | null> {
   try {
     const api = window.cloudatlas as unknown as {
-      saveFileSilent?: (params: { dataUrl?: string; defaultName?: string; format?: string }) => Promise<{ success: boolean; path?: string; error?: string }>;
-      saveFile: (params: { dataUrl?: string; defaultName?: string; format?: string }) => Promise<{ success: boolean; path?: string; error?: string }>;
+      saveFileSilent?: (params: { dataUrl?: string; defaultName?: string; format?: string }) => Promise<{ success: boolean; path?: string; thumbnailPath?: string; error?: string }>;
+      saveFile: (params: { dataUrl?: string; defaultName?: string; format?: string }) => Promise<{ success: boolean; path?: string; thumbnailPath?: string; error?: string }>;
     };
     const result = api.saveFileSilent
       ? await api.saveFileSilent({ dataUrl, defaultName: filename, format: filename.split('.').pop() || 'png' })
       : await api.saveFile({ dataUrl, defaultName: filename, format: filename.split('.').pop() || 'png' });
-    return result.success && result.path ? result.path : null;
+    return result.success && result.path ? { path: result.path, thumbnailPath: result.thumbnailPath } : null;
   } catch {
     return null;
   }
@@ -37,7 +42,7 @@ export function assetFileUrl(path: string): string {
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/g, '');
-  return `mengyi-asset://file/${encoded}`;
+  return `shuyi-asset://file/${encoded}`;
 }
 
 export function releaseGalleryItemData(item: GalleryItem): GalleryItem {

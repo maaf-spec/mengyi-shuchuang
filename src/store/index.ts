@@ -91,23 +91,26 @@ export const useAppStore = create<AppState>()(
         const createdAt = Date.now();
         
         let filePath: string | undefined;
+        let thumbnailPath: string | undefined;
         let sourceImageFilePath: string | undefined;
-        
+
         if (item.dataUrl && item.filename) {
-          const savedPath = await saveImageToFile(item.dataUrl, item.filename);
-          filePath = savedPath || undefined;
+          const saved = await saveImageToFile(item.dataUrl, item.filename);
+          filePath = saved?.path || undefined;
+          thumbnailPath = saved?.thumbnailPath || undefined;
         }
-        
+
         if (item.sourceImageDataUrl && item.sourceImageFilename) {
-          const savedPath = await saveImageToFile(item.sourceImageDataUrl, item.sourceImageFilename);
-          sourceImageFilePath = savedPath || undefined;
+          const saved = await saveImageToFile(item.sourceImageDataUrl, item.sourceImageFilename);
+          sourceImageFilePath = saved?.path || undefined;
         }
-        
+
         const next: GalleryItem = {
           ...item,
           id,
           createdAt,
           filePath: filePath || item.filePath,
+          thumbnailPath: thumbnailPath || item.thumbnailPath,
           sourceImageFilePath: sourceImageFilePath || item.sourceImageFilePath
         };
         const storedItem = releaseGalleryItemData(next);
@@ -277,7 +280,7 @@ export const useAppStore = create<AppState>()(
       }))
     }),
     { 
-      name: 'cloudatlas-business-lite',
+      name: 'shuyi-business',
       version: 2,
       migrate: (persistedState: any, version: number) => {
         if (!persistedState) return persistedState;
@@ -294,7 +297,7 @@ export const useAppStore = create<AppState>()(
               ...(nextState.settings || {}),
               imageConstraints: {
                 ...normalizeImageConstraints(nextState.settings?.imageConstraints),
-                babySafety: true
+                familySafety: true
               }
             },
             modelProfiles: [...builtInModelProfiles, ...customModelProfiles].slice(0, 60)

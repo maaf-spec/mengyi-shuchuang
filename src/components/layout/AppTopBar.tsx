@@ -24,7 +24,7 @@ export function AppTopBar(props: AppTopBarProps) {
           <Menu size={18} />
         </button>
         <div className="topbar-title">
-          <span className="eyebrow">萌衣数创</span>
+          <span className="eyebrow">舒衣数创</span>
           <strong>{meta.headline}</strong>
         </div>
       </div>

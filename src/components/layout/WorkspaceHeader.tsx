@@ -5,7 +5,7 @@ export function WorkspaceHeader({ active }: { active: ModuleId }) {
   return (
     <section className="workspace-header">
       <div>
-        <span className="eyebrow">萌衣数创</span>
+        <span className="eyebrow">舒衣数创</span>
         <h1>{meta.headline}</h1>
         <p>{meta.summary}</p>
       </div>

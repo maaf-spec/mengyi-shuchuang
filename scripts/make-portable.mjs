@@ -6,7 +6,7 @@ const root = process.cwd();
 const rootPackage = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const outRoot = path.join(root, 'dist-portable-new');
 const now = new Date();
-const appName = `MengYi-ShuChuang-${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}-${String(now.getMinutes()).padStart(2,'0')}-${String(now.getSeconds()).padStart(2,'0')}`;
+const appName = `ShuYi-ShuChuang-${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}-${String(now.getMinutes()).padStart(2,'0')}-${String(now.getSeconds()).padStart(2,'0')}`;
 const appDir = path.join(outRoot, appName);
 const electronDist = path.join(root, 'node_modules', 'electron', 'dist');
 const appResourcesDir = path.join(appDir, 'resources');
@@ -42,7 +42,7 @@ for (const required of [
 
 ensureInside(root, outRoot);
 
-const renamedExePath = path.join(appDir, '萌衣数创.exe');
+const renamedExePath = path.join(appDir, '舒衣数创.exe');
 if (fs.existsSync(appDir)) fs.rmSync(appDir, { recursive: true, force: true });
 fs.cpSync(electronDist, appDir, { recursive: true });
 const exePath = path.join(appDir, 'electron.exe');
@@ -70,7 +70,7 @@ console.log(`Copied dist-electron to ${electronDest}`);
 fs.writeFileSync(
   path.join(electronAppDir, 'package.json'),
   JSON.stringify({
-    name: 'mengyi-shuchuang-test',
+    name: 'shuyi-shuchuang-test',
     version: rootPackage.version,
     type: 'module',
     main: 'dist-electron/main.js'
@@ -149,19 +149,19 @@ if (copyIfExists(base64JsSrc, base64JsDest)) {
 fs.writeFileSync(
   path.join(appDir, 'README_TESTING.txt'),
   [
-    '萌衣数创 测试包',
+    '舒衣数创 测试包',
     '',
-    '启动方式：双击 萌衣数创.exe',
+    '启动方式：双击 舒衣数创.exe',
     '',
     '说明：',
-    '- 这是萌衣数创本地测试包，包含业务模块和自定义模型接口配置。',
+    '- 这是舒衣数创本地测试包，包含业务模块和自定义模型接口配置。',
     '- 项目资料和运行数据保存在当前电脑。',
     '- 生图/生视频需要先在设置页填写你的 OpenAI-compatible 中转地址、Key 和模型名。',
     `- 已复制本地工具资源：${copiedResources.length ? copiedResources.join(', ') : '无'}`,
     '',
     '建议测试顺序：',
     '1. 设置页填写图像、视觉/文本、视频模型中转配置。',
-    '2. 生产看板和宝宝服饰专项里建立 SKU 档案，生成任务包、渠道计划和批次作战表。',
+    '2. 生产看板和全家基础内衣专项里建立 SKU 档案，生成任务包、渠道计划和批次作战表。',
     '3. 平铺/室内/室外/详情页/短视频模块用同一张商品图做链路测试。',
     '4. 右侧资产库测试导入、标签备注、导出交付清单和素材包。',
     '5. 生产看板导出本地业务交付总检报告。',

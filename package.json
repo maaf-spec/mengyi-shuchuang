@@ -1,8 +1,8 @@
 {
-  "name": "mengyi-shuchuang",
+  "name": "shuyi-shuchuang",
   "version": "0.2.0-local.0",
   "private": true,
-  "description": "0-3岁宝宝服饰电商 AI 生产工作台。",
+  "description": "面向全家基础内衣/家居（6岁-60+）的本地 AI 生产工作台：秋衣秋裤、夏季家居套装与基础单品。",
   "main": "dist-electron/main.js",
   "type": "module",
   "scripts": {

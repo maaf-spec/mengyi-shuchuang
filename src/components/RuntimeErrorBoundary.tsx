@@ -12,7 +12,7 @@ export class RuntimeErrorBoundary extends React.Component<React.PropsWithChildre
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error('[萌衣数创] 界面运行异常', error, info.componentStack);
+    console.error('[舒衣数创] 界面运行异常', error, info.componentStack);
   }
 
   render(): React.ReactNode {
