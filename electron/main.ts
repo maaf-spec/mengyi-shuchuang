@@ -560,7 +560,7 @@ async function generateImageViaEdits(params: any, prompt: string, referenceImage
   referenceImages.forEach((image, index) => {
     const info = dataUrlInfo(image);
     const ext = extensionFromMime(info.mime, 'png');
-    form.append('image', new Blob([info.buffer], { type: info.mime }), `ref-${index + 1}.${ext}`);
+    form.append('image', new Blob([new Uint8Array(info.buffer)], { type: info.mime }), `ref-${index + 1}.${ext}`);
   });
   // 注意：multipart 由 fetch 自动加 boundary，不要在这里设 Content-Type。
   const data = await requestJsonCandidates(endpointCandidates(params.baseUrl, ['/v1/images/edits', '/images/edits']), () => ({
