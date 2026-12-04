@@ -10,7 +10,8 @@ import {
   defaultSizeColumns,
   defaultSizeRows,
   normalizeImageConstraints,
-  normalizeLayoutPreferences
+  normalizeLayoutPreferences,
+  normalizeSpeechSettings
 } from './defaults';
 
 interface AppState {
@@ -80,7 +81,8 @@ export const useAppStore = create<AppState>()(
         settings: {
           ...state.settings,
           ...patch,
-          imageConstraints: normalizeImageConstraints({ ...state.settings.imageConstraints, ...patch.imageConstraints })
+          imageConstraints: normalizeImageConstraints({ ...state.settings.imageConstraints, ...patch.imageConstraints }),
+          speech: normalizeSpeechSettings({ ...normalizeSpeechSettings(state.settings.speech), ...patch.speech })
         }
       })),
       updateLayout: (patch) => set((state) => ({
@@ -264,7 +266,8 @@ export const useAppStore = create<AppState>()(
         settings: {
           ...defaultSettings,
           ...(archive.settings || {}),
-          imageConstraints: normalizeImageConstraints(archive.settings?.imageConstraints)
+          imageConstraints: normalizeImageConstraints(archive.settings?.imageConstraints),
+          speech: normalizeSpeechSettings(archive.settings?.speech)
         },
         gallery: Array.isArray(archive.gallery) ? archive.gallery.slice(0, 50) : [],
         customDetailPresets: Array.isArray(archive.customDetailPresets) ? archive.customDetailPresets.slice(0, 30) : [],

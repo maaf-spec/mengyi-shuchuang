@@ -146,6 +146,10 @@ const mainChecks = [
   'usesChatImageGeneration',
   'generateVideo',
   'pollVideo',
+  'generateSpeech',
+  'ai:generateSpeech',
+  'muxAudioToVideo',
+  'video:muxAudio',
   'file:save',
   'file:openProjectArchive',
   'file:exportAssetPack',
@@ -345,6 +349,17 @@ const rendererChecks = [
   'cutStoryboardIntoFrames',
   '视频逐帧分析',
   'AI 逐帧分析',
+  '视频配音',
+  'AI 配音',
+  '录制声音',
+  '声音克隆',
+  'generateSpeech',
+  'muxAudioToVideo',
+  '从当前案例带入脚本',
+  '把配音合成到视频',
+  '语音配音（TTS）',
+  '克隆音色 ID',
+  'normalizeSpeechSettings',
   '生成商品适配方案',
   'extractVideoFrames',
   'module-keepalive-root'
@@ -369,6 +384,8 @@ const imageConstraintChecks = [
 
 
 const preloadChecks = [
+  'generateSpeech',
+  'muxAudioToVideo',
   'openProjectArchive',
   'exportAssetPack',
   'exportPsdAsset',

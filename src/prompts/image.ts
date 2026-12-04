@@ -448,6 +448,13 @@ LANGUAGE: ${args.language}
 QUALITY: aspect ratio ${args.ratio}; include real typographic text elements, clear grid system, professional ecommerce quality, no watermark, no platform logo.${custom}`;
 }
 
+/** 详情页可带入的商品已填写数据（来自关联的 SKU 档案）；有值才填充对应 {{...}} 槽位，无值保持占位。 */
+export interface DetailProductData {
+  fabricName?: string;
+  fabricWeightTierLabel?: string;
+  fabricWeightValue?: string;
+}
+
 export function buildDetailPresetSlidePrompt(args: {
   presetId: string;
   preset?: DetailPreset;
@@ -455,9 +462,25 @@ export function buildDetailPresetSlidePrompt(args: {
   ratio: Ratio;
   customPrompt: string;
   language: string;
+  productData?: DetailProductData;
 }): string {
   const preset = resolveDetailPreset(args.presetId, args.preset);
   const screen = preset.screens[args.screenIndex] || preset.screens[0];
+  const fillWeightSlots = (text: string): string => {
+    let out = text;
+    if (args.productData?.fabricName?.trim()) out = out.split('{{面料名称}}').join(args.productData.fabricName.trim());
+    if (args.productData?.fabricWeightValue?.trim()) out = out.split('{{克重数值}}').join(args.productData.fabricWeightValue.trim());
+    if (args.productData?.fabricWeightTierLabel?.trim()) out = out.split('{{保暖等级}}').join(args.productData.fabricWeightTierLabel.trim());
+    return out;
+  };
+  const screenCopywriting = fillWeightSlots(screen.copywriting);
+  const screenGenerationPrompt = fillWeightSlots(screen.generationPrompt);
+  const suppliedData = [
+    args.productData?.fabricName?.trim() ? `fabric name = ${args.productData.fabricName.trim()}` : '',
+    args.productData?.fabricWeightTierLabel?.trim() ? `fabric weight tier / warmth level = ${args.productData.fabricWeightTierLabel.trim()}` : '',
+    args.productData?.fabricWeightValue?.trim() ? `fabric weight value = ${args.productData.fabricWeightValue.trim()} g/m²` : ''
+  ].filter(Boolean);
+  const suppliedLine = suppliedData.length ? `\n- Supplied product data (from the linked SKU profile; the matching {{...}} slots above have already been filled with these exact values — use them verbatim. Any slot still shown as {{...}}, such as {{适合温度区间}}, has NO supplied value: render an obvious placeholder, never invent it): ${suppliedData.join('; ')}` : '';
   const custom = args.customPrompt.trim() ? `\nAdditional requirements: ${args.customPrompt.trim()}` : '';
   const firstScreenConsistency = screen.index === 1 ? `
 - MAIN-IMAGE / FIRST-SCREEN CONSISTENCY (hard rule for this hero screen): this first screen must continue the product main image's promise — the SAME core selling point, the SAME hero presentation (same set composition, same wearer segment or the same flat lay) and the SAME color story as the main image. The headline claim the main image makes must be visibly delivered here. A first screen that advertises a different hero claim, a different color or a different set composition than the main image is a click-bait mismatch and a hard failure.` : '';
@@ -474,12 +497,12 @@ Reference materials expected: ${preset.suggestedRefInfo}${preset.toneSkins?.leng
 Screen ${screen.index} / ${preset.screenCount}: ${screen.label}
 - Style: ${screen.style}
 - Design: ${screen.design}
-- Copywriting: ${screen.copywriting}
+- Copywriting: ${screenCopywriting}
 - Layout: ${screen.layout}
-- Display type: ${screen.displayType}${screen.params ? `\n- Adjustable parameters for this screen: ${screen.params}` : ''}${screen.dataSlots ? `\n- Data slots (fill ONLY from supplied product/SKU data; render an obvious placeholder where data is missing, never invent values): ${screen.dataSlots}` : ''}
+- Display type: ${screen.displayType}${screen.params ? `\n- Adjustable parameters for this screen: ${screen.params}` : ''}${screen.dataSlots ? `\n- Data slots (fill ONLY from supplied product/SKU data; render an obvious placeholder where data is missing, never invent values): ${screen.dataSlots}` : ''}${suppliedLine}
 
 Base visual prompt:
-${screen.generationPrompt}
+${screenGenerationPrompt}
 
 Hard rules:
 - The product/garment must stay identical to the uploaded reference.
@@ -502,8 +525,15 @@ export function buildDetailPresetDeckBrief(args: {
   ratio: Ratio;
   pageCount: number;
   customPrompt: string;
+  productData?: DetailProductData;
 }): string {
   const preset = resolveDetailPreset(args.presetId, args.preset);
+  const suppliedData = [
+    args.productData?.fabricName?.trim() ? `面料：${args.productData.fabricName.trim()}` : '',
+    args.productData?.fabricWeightTierLabel?.trim() ? `克重档位（保暖等级）：${args.productData.fabricWeightTierLabel.trim()}` : '',
+    args.productData?.fabricWeightValue?.trim() ? `克重数值：${args.productData.fabricWeightValue.trim()} g/m²` : ''
+  ].filter(Boolean);
+  const suppliedLine = suppliedData.length ? `\n商品已填写数据（来自关联SKU档案）：${suppliedData.join('；')}。涉及面料、克重与保暖等级的页面只能引用这些已填写值；适合温度区间未填写，不得编造。` : '';
   const custom = args.customPrompt.trim() ? `\n补充要求：${args.customPrompt.trim()}` : '';
   return `
 你是全家基础内衣/家居详情页设计总监，请基于本地详情页预设输出一份页面生产说明。
@@ -511,7 +541,7 @@ export function buildDetailPresetDeckBrief(args: {
 整体风格：${preset.overallStyle}
 适用品类：${preset.suitableCategories}
 色彩系统：${preset.colorPalette}
-建议参考素材：${preset.suggestedRefInfo}
+建议参考素材：${preset.suggestedRefInfo}${suppliedLine}
 输出比例：${args.ratio}
 计划页数：${args.pageCount}
 

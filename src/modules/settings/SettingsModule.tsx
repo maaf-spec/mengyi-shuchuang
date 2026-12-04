@@ -3,7 +3,8 @@ import { Field, SelectField } from '../../components/forms/FormControls';
 import { ImageConstraintPanel } from '../../components/module/ModuleKit';
 import { buildSettingsSummary, cloneSettings, endpointHealth } from '../../lib/generation';
 import { useAppStore } from '../../store';
-import type { AppSettings } from '../../types';
+import { normalizeSpeechSettings } from '../../store/defaults';
+import type { AppSettings, SpeechSettings } from '../../types';
 import { Eraser, PackageCheck, Save } from 'lucide-react';
 
 export function SettingsModule() {
@@ -22,6 +23,15 @@ export function SettingsModule() {
   const updateEndpoint = (key: 'image' | 'vision' | 'video', patch: Partial<AppSettings['image']>) => {
     updateSettings({ [key]: { ...settings[key], ...patch } } as Partial<AppSettings>);
   };
+  const speech = normalizeSpeechSettings(settings.speech);
+  const updateSpeech = (patch: Partial<SpeechSettings>) => {
+    updateSettings({ speech: { ...speech, ...patch } });
+  };
+  const updateSpeechField = (key: keyof SpeechSettings) => (event: React.ChangeEvent<HTMLInputElement>) => {
+    const nextValue = event.target.value;
+    updateSpeech({ [key]: nextValue } as Partial<SpeechSettings>);
+  };
+  const speechVoiceOptions = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'].map((value) => ({ value, label: value }));
   const imagePresets = [
     { value: 'gpt-image-1', label: 'OpenAI 图像默认 gpt-image-1' },
     { value: 'grok-imagine-image-lite', label: 'Grok 生图 grok-imagine-image-lite' },
@@ -164,6 +174,23 @@ export function SettingsModule() {
           <Field label="模型"><input value={settings[key].model} onChange={(e) => updateEndpoint(key, { model: e.target.value })} /></Field>
         </section>
       ))}
+      <section className="settings-section">
+        <h3>语音配音（TTS）</h3>
+        <p className="section-note">短视频模块的 AI 配音走这里的模型，接口地址与 API Key 复用上方「视觉分析/文本」那一组（OpenAI 兼容口径 /v1/audio/speech）。声音克隆不内置：需要接口商先克隆出音色并提供 voice_id，填到下方后即可在短视频模块的「声音克隆」模式里使用。</p>
+        <Field label="TTS 模型"><input value={speech.model} onChange={(e) => updateSpeech({ model: e.target.value })} placeholder="tts-1" /></Field>
+        <SelectField
+          label="默认音色"
+          value={speechVoiceOptions.some((item) => item.value === speech.voice) ? speech.voice : 'custom'}
+          options={[...speechVoiceOptions, { value: 'custom', label: '自定义音色名（在下方填写）' }]}
+          onChange={(value) => {
+            if (value !== 'custom') updateSpeech({ voice: value });
+          }}
+        />
+        <Field label="自定义音色名"><input value={speechVoiceOptions.some((item) => item.value === speech.voice) ? '' : speech.voice} onChange={(e) => updateSpeech({ voice: e.target.value })} placeholder="接口商提供的其他音色名，没有可留空" /></Field>
+        <Field label="克隆音色 ID（voice_id）"><input value={speech.cloneVoiceId} onChange={(e) => updateSpeech({ cloneVoiceId: e.target.value })} placeholder="声音克隆需要接口商提供克隆音色 ID，填入后即可用" /></Field>
+        <Field label="克隆接口 Base URL"><input value={speech.cloneBaseUrl} onChange={(e) => updateSpeech({ cloneBaseUrl: e.target.value })} placeholder="留空复用视觉/文本接口；克隆服务是独立接口时填这里" /></Field>
+        <Field label="克隆接口 API Key"><input type="password" value={speech.cloneApiKey} onChange={updateSpeechField('cloneApiKey')} placeholder="留空复用视觉/文本接口的 API Key" /></Field>
+      </section>
       <section className="settings-section">
         <h3>通用参数</h3>
         <SelectField

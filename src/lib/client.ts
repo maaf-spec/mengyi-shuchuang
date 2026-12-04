@@ -34,6 +34,7 @@ function saveInBrowser(params: any): Promise<{ success: boolean; path?: string; 
 
 function createPreviewFallback(): CloudAtlasApi {
   return {
+    generateSpeech: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),
     generateImage: failedImageResult,
     editImage: failedImageResult,
     generateText: failedTextResult,
@@ -53,6 +54,7 @@ function createPreviewFallback(): CloudAtlasApi {
     downloadVideo: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),
     pickVideos: () => Promise.resolve({ success: false, cancelled: true, error: previewRuntimeMessage }),
     mergeVideos: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),
+    muxAudioToVideo: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),
     checkFfmpeg: () => Promise.resolve({ success: false, available: false, error: previewRuntimeMessage }),
     checkUpscaleEngine: () => Promise.resolve({ success: false, available: false, error: previewRuntimeMessage }),
     upscaleImage: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),

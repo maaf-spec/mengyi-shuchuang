@@ -1,6 +1,13 @@
 import React from 'react';
 import type { ChannelPlan, GalleryItem, LocalSkuProfile, ProductionTask } from '../../types';
+import { fabricWeightTiers } from '../../prompts/catalog';
 import { channelPlanStatusLabels, productionStatusLabels } from './production';
+
+export function skuWeightText(profile: LocalSkuProfile): string {
+  const tier = fabricWeightTiers.find((item) => item.id === profile.fabricWeightTier);
+  const parts = [tier?.label, profile.fabricWeightValue?.trim() ? `${profile.fabricWeightValue.trim()} g/m²` : ''].filter(Boolean);
+  return parts.join(' · ');
+}
 
 export function skuSearchKeys(profile: LocalSkuProfile): string[] {
   return [profile.sku, profile.productName].map((value) => value?.trim()).filter((value): value is string => Boolean(value));
@@ -91,6 +98,7 @@ export function buildLaunchWaveReport(
     lines.push(`价格带：${profile.priceBand || '未填写'}`);
     lines.push(`核心卖点：${profile.sellingPoints || '未填写'}`);
     lines.push(`面料/颜色/尺码：${[profile.fabric, profile.colors, profile.sizes].filter(Boolean).join(' / ') || '未填写'}`);
+    lines.push(`克重：${skuWeightText(profile) || '未填写'}`);
     lines.push(`目标人群/风格：${[profile.targetAudience, profile.styleKeywords].filter(Boolean).join(' / ') || '未填写'}`);
     lines.push(`关联素材：${assets.length}`);
     lines.push(`生产任务：${tasks.length}（已完成 ${doneCount} / 未完成 ${tasks.length - doneCount}）`);
@@ -134,6 +142,7 @@ export function buildSkuProfileManifest(profiles: LocalSkuProfile[], gallery: Ga
     lines.push(`季节/波段：${profile.season || '未填写'}`);
     lines.push(`卖点：${profile.sellingPoints || '未填写'}`);
     lines.push(`面料：${profile.fabric || '未填写'}`);
+    lines.push(`克重：${skuWeightText(profile) || '未填写'}`);
     lines.push(`颜色：${profile.colors || '未填写'}`);
     lines.push(`尺码：${profile.sizes || '未填写'}`);
     lines.push(`价格带：${profile.priceBand || '未填写'}`);
@@ -162,6 +171,7 @@ export function buildSkuProductionBrief(profile: LocalSkuProfile, gallery: Galle
     '',
     '## 商品约束',
     `面料：${profile.fabric || '未填写'}`,
+    `克重：${skuWeightText(profile) || '未填写'}`,
     `颜色：${profile.colors || '未填写'}`,
     `尺码：${profile.sizes || '未填写'}`,
     `目标人群：${profile.targetAudience || '未填写'}`,
@@ -197,6 +207,7 @@ export function buildSkuProductionTaskPack(profile: LocalSkuProfile): Array<Omit
     profile.season ? `季节/波段：${profile.season}` : '',
     profile.sellingPoints ? `核心卖点：${profile.sellingPoints}` : '',
     profile.fabric ? `面料：${profile.fabric}` : '',
+    skuWeightText(profile) ? `克重：${skuWeightText(profile)}` : '',
     profile.colors ? `颜色：${profile.colors}` : '',
     profile.sizes ? `尺码：${profile.sizes}` : '',
     profile.styleKeywords ? `风格关键词：${profile.styleKeywords}` : ''

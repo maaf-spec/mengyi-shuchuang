@@ -152,6 +152,13 @@ function mimeFromFilename(filename: string, fallback = 'application/octet-stream
   if (ext === 'gif') return 'image/gif';
   if (ext === 'mp4') return 'video/mp4';
   if (ext === 'webm') return 'video/webm';
+  if (ext === 'mp3') return 'audio/mpeg';
+  if (ext === 'wav') return 'audio/wav';
+  if (ext === 'm4a') return 'audio/mp4';
+  if (ext === 'aac') return 'audio/aac';
+  if (ext === 'ogg') return 'audio/ogg';
+  if (ext === 'opus') return 'audio/opus';
+  if (ext === 'flac') return 'audio/flac';
   if (ext === 'mov') return 'video/quicktime';
   if (ext === 'txt' || ext === 'md') return 'text/plain;charset=utf-8';
   return fallback;
@@ -230,7 +237,9 @@ const knownEndpointSuffixes = [
   '/v1/video/query',
   '/video/query',
   '/v1/tasks',
-  '/tasks'
+  '/tasks',
+  '/v1/audio/speech',
+  '/audio/speech'
 ];
 
 function stripEndpointSuffix(value: string): string {
@@ -730,6 +739,106 @@ async function pollVideo(params: any): Promise<any> {
     }
   }
   return { success: false, error: lastError || '视频轮询失败' };
+}
+
+async function generateSpeech(params: any): Promise<any> {
+  const baseUrl = normalizeBaseUrl(params.baseUrl);
+  if (!baseUrl) throw new Error('请先在设置中配置视觉/文本模型 Base URL（配音复用该接口）');
+  const input = String(params.input || '').trim();
+  if (!input) throw new Error('配音文本不能为空');
+  const requestedFormat = String(params.responseFormat || 'mp3').toLowerCase();
+  const format = ['mp3', 'wav', 'opus', 'aac', 'flac', 'pcm'].includes(requestedFormat) ? requestedFormat : 'mp3';
+  const body = JSON.stringify({
+    model: params.model || 'tts-1',
+    voice: params.voice || 'alloy',
+    input,
+    response_format: format,
+    ...(Number(params.speed) ? { speed: Number(params.speed) } : {})
+  });
+  const urls = endpointCandidates(baseUrl, ['/v1/audio/speech', '/audio/speech']);
+  let lastError: unknown;
+  let audioBuffer: Buffer | undefined;
+  for (const url of urls) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${params.apiKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'audio/mpeg, audio/wav, application/json'
+        },
+        body
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        let message = `HTTP ${response.status}`;
+        try {
+          const data = JSON.parse(text);
+          message = data?.error?.message || data?.message || message;
+        } catch {
+          if (text) message = `${message}: ${text.slice(0, 200)}`;
+        }
+        const wrapped = new Error(message) as Error & { status?: number };
+        wrapped.status = response.status;
+        throw wrapped;
+      }
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        // 少数兼容接口以 JSON 返回 base64 或音频下载地址，而不是直接返回音频流。
+        const data: any = await response.json().catch(() => null);
+        const b64 = data?.audio || data?.data?.audio || data?.b64_json || data?.audio_base64;
+        const audioUrl = data?.url || data?.audio_url || data?.data?.url || data?.data?.audio_url;
+        if (typeof b64 === 'string' && b64.length > 80) {
+          audioBuffer = Buffer.from(b64, 'base64');
+        } else if (typeof audioUrl === 'string' && audioUrl) {
+          const download = await fetch(audioUrl);
+          if (!download.ok) throw new Error(`配音音频下载失败：HTTP ${download.status}`);
+          audioBuffer = Buffer.from(await download.arrayBuffer());
+        } else {
+          throw new Error(data?.error?.message || data?.message || '接口返回 JSON，但没有可识别的音频数据（base64 或下载地址）');
+        }
+      } else {
+        audioBuffer = Buffer.from(await response.arrayBuffer());
+      }
+      break;
+    } catch (error) {
+      lastError = error;
+      if (!shouldTryNextCandidate(error)) throw error;
+    }
+  }
+  if (!audioBuffer || audioBuffer.length === 0) {
+    throw lastError instanceof Error ? lastError : new Error('配音生成失败：接口没有返回音频数据');
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const audioDir = appDataPath('local-assets', 'audio', today);
+  const filename = `speech_${Date.now()}.${format}`;
+  const filePath = path.join(audioDir, filename);
+  fs.writeFileSync(filePath, audioBuffer);
+  return { success: true, path: filePath, fileUrl: assetUrl(filePath), filename };
+}
+
+async function muxAudioToVideo(params: any): Promise<any> {
+  const ffmpegResult = getFfmpegPath();
+  if (!ffmpegResult.path) {
+    return { success: false, error: `找不到 ffmpeg.exe，检查路径: ${ffmpegResult.candidates.join('; ')}` };
+  }
+  const videoPath = String(params.videoPath || params.video || '').trim();
+  const audioPath = String(params.audioPath || params.audio || '').trim();
+  if (!videoPath || !fs.existsSync(videoPath)) return { success: false, error: '要合成的视频文件不存在，请先选择一个本地视频' };
+  if (!audioPath || !fs.existsSync(audioPath)) return { success: false, error: '配音音频文件不存在，请先生成、录制或导入一段配音' };
+  const outputPath = tmpPath('mp4');
+  await runProcess(ffmpegResult.path, [
+    '-y',
+    '-i', videoPath,
+    '-i', audioPath,
+    '-c:v', 'copy',
+    '-c:a', 'aac',
+    '-b:a', '160k',
+    '-shortest',
+    '-movflags', '+faststart',
+    outputPath
+  ], path.dirname(ffmpegResult.path));
+  return { success: true, path: outputPath };
 }
 
 async function saveDataUrlSilent(params: any): Promise<any> {
@@ -1283,6 +1392,9 @@ function registerIpc(): void {
   ipcMain.handle('ai:pollVideo', async (_event, params) => {
     try { return await pollVideo(params); } catch (error) { return failureResult({}, error, '视频轮询失败'); }
   });
+  ipcMain.handle('ai:generateSpeech', async (_event, params) => {
+    try { return await generateSpeech(params); } catch (error) { return failureResult({}, error, '配音生成失败'); }
+  });
   ipcMain.handle('file:openImages', () => openFiles());
   ipcMain.handle('file:openProjectArchive', () => openProjectArchive());
   ipcMain.handle('file:save', (_event, params) => saveDataUrl(params));
@@ -1298,6 +1410,7 @@ function registerIpc(): void {
   ipcMain.handle('video:download', async (_event, params) => downloadVideo(params));
   ipcMain.handle('video:pickVideos', () => pickVideos());
   ipcMain.handle('video:mergeVideos', async (_event, params) => mergeVideos(params));
+  ipcMain.handle('video:muxAudio', async (_event, params) => muxAudioToVideo(params));
   ipcMain.handle('ffmpeg:check', () => checkFfmpeg());
   ipcMain.handle('realesrgan:check', () => checkUpscaleEngine());
   ipcMain.handle('realesrgan:upscale', async (_event, params) => upscaleImage(params));

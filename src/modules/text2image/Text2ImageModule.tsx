@@ -35,6 +35,7 @@ export function Text2ImageModule(props: { onSelectModule?: (id: ModuleId) => voi
   const settings = useAppStore((state) => state.settings);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const gallery = useAppStore((state) => state.gallery);
+  const skuProfiles = useAppStore((state) => state.skuProfiles);
   const sendAssetToModule = useAppStore((state) => state.sendAssetToModule);
   const state = useGenerateState();
   const [promptText, setPromptText] = React.useState('');
@@ -45,6 +46,15 @@ export function Text2ImageModule(props: { onSelectModule?: (id: ModuleId) => voi
   const [fabric, setFabric] = React.useState('');
   const [fabricWeightTier, setFabricWeightTier] = React.useState('');
   const [fabricWeightValue, setFabricWeightValue] = React.useState('');
+  const [skuRefId, setSkuRefId] = React.useState('');
+  const applySkuProfile = (id: string) => {
+    setSkuRefId(id);
+    const profile = skuProfiles.find((item) => item.id === id);
+    if (!profile) return;
+    if (profile.fabric && (fabricOptions as readonly string[]).includes(profile.fabric)) setFabric(profile.fabric);
+    if (profile.fabricWeightTier) setFabricWeightTier(profile.fabricWeightTier);
+    if (profile.fabricWeightValue) setFabricWeightValue(profile.fabricWeightValue);
+  };
   const [presentation, setPresentation] = React.useState('flatlay');
   const [scene, setScene] = React.useState('living_room');
   const [ratio, setRatio] = React.useState<Ratio>('1:1');
@@ -172,6 +182,14 @@ export function Text2ImageModule(props: { onSelectModule?: (id: ModuleId) => voi
         </>
       )}
       <Field label="颜色"><input value={color} onChange={(e) => setColor(e.target.value)} placeholder="纯色优先，例如：藏青、麻灰、米白（将按零偏色锁定）" /></Field>
+      {skuProfiles.length > 0 && (
+        <SelectField
+          label="从SKU档案带入（可选）"
+          value={skuRefId}
+          options={[{ value: '', label: '不带入（手动填写）' }, ...skuProfiles.map((profile) => ({ value: profile.id, label: `${profile.sku} / ${profile.productName}` }))]}
+          onChange={applySkuProfile}
+        />
+      )}
       <SelectField
         label="面料"
         value={fabric}

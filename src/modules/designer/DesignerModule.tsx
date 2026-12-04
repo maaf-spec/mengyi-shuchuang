@@ -57,6 +57,7 @@ function getBatchVariationPrompt(index: number, total: number): string {
 export function DesignerModule() {
   const settings = useAppStore((state) => state.settings);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
+  const skuProfiles = useAppStore((state) => state.skuProfiles);
   const sizeColumns = useAppStore((state) => state.sizeColumns);
   const sizeRows = useAppStore((state) => state.sizeRows);
   const updateSizeColumns = useAppStore((state) => state.updateSizeColumns);
@@ -80,6 +81,14 @@ export function DesignerModule() {
   const [customStyle, setCustomStyle] = React.useState('');
   const [fabric, setFabric] = React.useState('');
   const [fabricWeight, setFabricWeight] = React.useState('');
+  const [skuRefId, setSkuRefId] = React.useState('');
+  const applySkuProfile = (id: string) => {
+    setSkuRefId(id);
+    const profile = skuProfiles.find((item) => item.id === id);
+    if (!profile) return;
+    if (profile.fabric) setFabric(profile.fabric);
+    if (profile.fabricWeightValue) setFabricWeight(profile.fabricWeightValue);
+  };
   const [patternVariant, setPatternVariant] = React.useState('no_pattern');
   const [customPattern, setCustomPattern] = React.useState('');
 
@@ -216,6 +225,14 @@ export function DesignerModule() {
       )}
       {mode === 'custom' && (
         <>
+          {skuProfiles.length > 0 && (
+            <SelectField
+              label="从SKU档案带入（可选）"
+              value={skuRefId}
+              options={[{ value: '', label: '不带入（手动填写）' }, ...skuProfiles.map((profile) => ({ value: profile.id, label: `${profile.sku} / ${profile.productName}` }))]}
+              onChange={applySkuProfile}
+            />
+          )}
           <Field label="相似度 (%)"><input value={similarity} onChange={(e) => setSimilarity(e.target.value)} placeholder="输入相似度百分比，如：85" /></Field>
           <SelectField label="款式" value={style} options={designer2Styles} onChange={setStyle} />
           {style === 'custom' && <Field label="自定义款式"><input value={customStyle} onChange={(e) => setCustomStyle(e.target.value)} placeholder="描述自定义款式，如：德绒圆领保暖套装" /></Field>}

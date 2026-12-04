@@ -3,8 +3,28 @@ import type {
   LayoutPreferences,
   LocalModelProfile,
   SizeChartColumn,
-  SizeChartRow
+  SizeChartRow,
+  SpeechSettings
 } from '../types';
+
+export const defaultSpeechSettings: SpeechSettings = {
+  model: 'tts-1',
+  voice: 'alloy',
+  cloneVoiceId: '',
+  cloneBaseUrl: '',
+  cloneApiKey: ''
+};
+
+export function normalizeSpeechSettings(value: Partial<SpeechSettings> | undefined): SpeechSettings {
+  const merged: SpeechSettings = { ...defaultSpeechSettings, ...(value || {}) };
+  return {
+    ...merged,
+    model: merged.model?.trim() || defaultSpeechSettings.model,
+    voice: merged.voice?.trim() || defaultSpeechSettings.voice,
+    cloneVoiceId: merged.cloneVoiceId ?? '',
+    cloneBaseUrl: merged.cloneBaseUrl ?? ''
+  };
+}
 
 export const defaultSettings: AppSettings = {
   image: {
@@ -24,6 +44,7 @@ export const defaultSettings: AppSettings = {
   },
   imageResolution: '2K',
   thinkingMode: 'Medium',
+  speech: { ...defaultSpeechSettings },
   imageConstraints: {
     enabled: true,
     lockColor: true,

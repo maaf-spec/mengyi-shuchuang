@@ -483,8 +483,8 @@ export const fabricOptions = [
 ] as const;
 
 export const fabricWeightTiers = [
-{ id: 'light', label: '薄款（示例档位）', desc: '适合春夏或初秋打底；具体克重数值以商品填写为准'},
-{ id: 'regular', label: '常规款（示例档位）', desc: '适合春秋与初冬；具体克重数值以商品填写为准'},
-{ id: 'thick', label: '加厚款（示例档位）', desc: '适合深冬保暖；具体克重数值以商品填写为准'},
-{ id: 'fleece', label: '加绒款（示例档位）', desc: '内里加绒，保暖等级更高；具体克重数值以商品填写为准'}
+{ id: 'light', label: '薄款', desc: '示例档位：适合春夏或初秋打底；具体克重数值以商品填写为准'},
+{ id: 'regular', label: '常规', desc: '示例档位：适合春秋与初冬；具体克重数值以商品填写为准'},
+{ id: 'thick', label: '加厚', desc: '示例档位：适合深冬保暖；具体克重数值以商品填写为准'},
+{ id: 'fleece', label: '加绒', desc: '示例档位：内里加绒，保暖等级更高；具体克重数值以商品填写为准'}
 ] as const;

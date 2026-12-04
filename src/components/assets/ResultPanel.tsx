@@ -50,6 +50,12 @@ export const ResultCard = React.memo(function ResultCard(props: {
           <span className="asset-filename-overlay" title={item.filename}>{item.filename}</span>
         </button>
       )}
+      {item.type === 'audio' && (item.dataUrl || item.filePath) && (
+        <div className="asset-preview-trigger" onClick={(event) => { event.stopPropagation(); }}>
+          <audio src={item.dataUrl || assetFileUrl(item.filePath!)} controls preload="metadata" />
+          <span className="asset-filename-overlay" title={item.filename}>{item.filename}</span>
+        </div>
+      )}
       {item.text && (
         <div className="asset-preview-trigger" onClick={(event) => { event.stopPropagation(); props.onPreview(item); }}>
           <pre>{item.text.slice(0, 100)}{item.text.length > 100 ? '...' : ''}</pre>
@@ -639,7 +645,7 @@ export function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => voi
         <div>
           <span className="eyebrow">生成结果</span>
           <h2>本地资产库</h2>
-          <p>图片、视频、文案会沉淀到这里，可滚动预览、局部修改、放大、下载和引用。</p>
+          <p>图片、视频、音频、文案会沉淀到这里，可滚动预览、局部修改、放大、下载和引用。</p>
         </div>
         <div className="asset-head-actions">
           <button className="btn" type="button" onClick={importLocalImages} title="导入图片">
@@ -658,6 +664,7 @@ export function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => voi
               ['all', '全部'],
               ['image', '图片'],
               ['video', '视频'],
+              ['audio', '音频'],
               ['text', '文本']
             ] as const).map(([value, label]) => (
               <button className={`asset-filter ${assetType === value ? 'active' : ''}`} type="button" key={value} onClick={() => setAssetType(value)} title={label}>
@@ -886,6 +893,8 @@ export function ResultPanel(props: { onSelectModule: (moduleId: ModuleId) => voi
                 />
               ) : previewItem.type === 'video' && (previewItem.dataUrl || previewItem.filePath) ? (
                 <video src={previewItem.dataUrl || assetFileUrl(previewItem.filePath!)} controls autoPlay />
+              ) : previewItem.type === 'audio' && (previewItem.dataUrl || previewItem.filePath) ? (
+                <audio src={previewItem.dataUrl || assetFileUrl(previewItem.filePath!)} controls autoPlay />
               ) : previewItem.text ? (
                 <pre>{previewItem.text}</pre>
               ) : null}

@@ -8,6 +8,19 @@ export interface ModelEndpoint {
   model: string;
 }
 
+export interface SpeechSettings {
+  /** TTS 模型名，默认 tts-1；合成走视觉/文本接口的 Base URL 与 API Key */
+  model: string;
+  /** 默认音色（OpenAI 兼容口径常用音色名，或接口商自定义音色名） */
+  voice: string;
+  /** 声音克隆音色 ID：由克隆服务/接口商提供，本应用不内置克隆能力，留空表示未配置 */
+  cloneVoiceId: string;
+  /** 克隆服务独立 Base URL，留空复用视觉/文本接口 */
+  cloneBaseUrl: string;
+  /** 克隆服务独立 API Key，留空复用视觉/文本接口 */
+  cloneApiKey: string;
+}
+
 export interface AppSettings {
   image: ModelEndpoint;
   vision: ModelEndpoint;
@@ -15,6 +28,7 @@ export interface AppSettings {
   imageResolution: '1K' | '2K' | '4K' | '720P' | '1080P';
   thinkingMode: 'Off' | 'Low' | 'Medium' | 'High';
   imageConstraints?: ImageConstraintSettings;
+  speech?: SpeechSettings;
 }
 
 export interface ImageConstraintSettings {
@@ -78,7 +92,7 @@ export interface PickedVideo {
 
 export interface GalleryItem {
   id: string;
-  type: 'image' | 'video' | 'text';
+  type: 'image' | 'video' | 'text' | 'audio';
   moduleName: string;
   filename: string;
   dataUrl?: string;
@@ -149,6 +163,8 @@ export interface LocalSkuProfile {
   season?: string;
   sellingPoints?: string;
   fabric?: string;
+  fabricWeightTier?: string;
+  fabricWeightValue?: string;
   colors?: string;
   sizes?: string;
   priceBand?: string;
@@ -216,7 +232,17 @@ export interface AiVideoResult {
   raw?: unknown;
 }
 
+export interface AiSpeechResult {
+  success: boolean;
+  path?: string;
+  fileUrl?: string;
+  filename?: string;
+  error?: string;
+  raw?: unknown;
+}
+
 export interface CloudAtlasApi {
+  generateSpeech(params: unknown): Promise<AiSpeechResult>;
   generateImage(params: unknown): Promise<AiImageResult>;
   editImage(params: unknown): Promise<AiImageResult>;
   generateText(params: unknown): Promise<AiTextResult>;
@@ -236,6 +262,7 @@ export interface CloudAtlasApi {
   downloadVideo(params: unknown): Promise<{ success: boolean; path?: string; dataUrl?: string; error?: string }>;
   pickVideos(): Promise<{ success: boolean; cancelled?: boolean; files?: PickedVideo[]; error?: string }>;
   mergeVideos(params: unknown): Promise<{ success: boolean; path?: string; dataUrl?: string; error?: string }>;
+  muxAudioToVideo(params: unknown): Promise<{ success: boolean; path?: string; error?: string }>;
   checkFfmpeg(): Promise<{ success: boolean; available: boolean; exe?: string; error?: string }>;
   checkUpscaleEngine(): Promise<{ success: boolean; available: boolean; exe?: string; models?: string; error?: string }>;
   upscaleImage(params: unknown): Promise<{ success: boolean; dataUrl?: string; path?: string; error?: string }>;

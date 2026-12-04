@@ -1456,6 +1456,20 @@ input:focus, select:focus, textarea:focus {
   border-radius: var(--radius-sm);
   background: var(--panel-2);
 }
+.voice-audio-preview {
+  display: grid;
+  gap: var(--space-2);
+  margin: 12px 0;
+}
+.voice-audio-preview audio {
+  width: 100%;
+}
+.asset-preview-trigger audio {
+  width: 100%;
+}
+.asset-preview-body > audio {
+  width: min(560px, 80vw);
+}
 
 /* ============================================================
    资产栏（右侧）

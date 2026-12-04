@@ -5,6 +5,7 @@ import { saveTextContent } from '../../lib/media';
 import { buildChannelContentBrief, buildChannelPlanManifest, buildSkuChannelPlanPack } from '../../lib/reports/channel';
 import { buildBusinessDeliveryAuditReport, buildProductionProgressReport, buildProductionTaskManifest, channelPlanStatusLabels, channelPlanStatusOptions, productionStatusLabels, productionStatusOptions } from '../../lib/reports/production';
 import { assetBelongsToSku, buildLaunchWaveReport, buildSkuDeliveryPackage, buildSkuProductionBrief, buildSkuProductionTaskPack, buildSkuProfileManifest, channelPlanBelongsToSku, taskBelongsToSku } from '../../lib/reports/sku';
+import { fabricWeightTiers } from '../../prompts/catalog';
 import { buildWorkspacePrompt, workspaceTasks } from '../../prompts/content';
 import { useAppStore } from '../../store';
 import type { ChannelPlan, ChannelPlanStatus, LocalSkuProfile, ProductionTaskStatus } from '../../types';
@@ -33,6 +34,8 @@ export function WorkspaceModule() {
   const [season, setSeason] = React.useState('');
   const [sellingPoints, setSellingPoints] = React.useState('');
   const [fabric, setFabric] = React.useState('');
+  const [fabricWeightTier, setFabricWeightTier] = React.useState('');
+  const [fabricWeightValue, setFabricWeightValue] = React.useState('');
   const [colors, setColors] = React.useState('');
   const [sizes, setSizes] = React.useState('');
   const [priceBand, setPriceBand] = React.useState('');
@@ -88,6 +91,8 @@ export function WorkspaceModule() {
       profile.season,
       profile.sellingPoints,
       profile.fabric,
+      profile.fabricWeightValue,
+      fabricWeightTiers.find((item) => item.id === profile.fabricWeightTier)?.label,
       profile.colors,
       profile.sizes,
       profile.priceBand,
@@ -272,6 +277,8 @@ export function WorkspaceModule() {
       season,
       sellingPoints,
       fabric,
+      fabricWeightTier: fabricWeightTier || undefined,
+      fabricWeightValue: fabricWeightValue.trim() || undefined,
       colors,
       sizes,
       priceBand,
@@ -488,6 +495,17 @@ export function WorkspaceModule() {
               </Field>
             </div>
             <div className="compact-fields two">
+              <Field label="克重档位">
+                <select value={fabricWeightTier} onChange={(event) => setFabricWeightTier(event.target.value)}>
+                  <option value="">不指定</option>
+                  {fabricWeightTiers.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </Field>
+              <Field label="克重数值 (g/m²)">
+                <input type="number" min="0" value={fabricWeightValue} onChange={(event) => setFabricWeightValue(event.target.value)} placeholder="按商品实际克重填写，可空" />
+              </Field>
+            </div>
+            <div className="compact-fields two">
               <Field label="目标人群">
                 <input value={targetAudience} onChange={(event) => setTargetAudience(event.target.value)} placeholder="全家换季囤货、儿童成长期、青少年、中老年保暖、送礼人群..." />
               </Field>
@@ -563,6 +581,13 @@ export function WorkspaceModule() {
                         <input value={profile.colors || ''} onChange={(event) => updateSkuProfile(profile.id, { colors: event.target.value })} placeholder="颜色" />
                         <input value={profile.sizes || ''} onChange={(event) => updateSkuProfile(profile.id, { sizes: event.target.value })} placeholder="尺码" />
                         <input value={profile.styleKeywords || ''} onChange={(event) => updateSkuProfile(profile.id, { styleKeywords: event.target.value })} placeholder="风格关键词" />
+                      </div>
+                      <div className="sku-inline-edit">
+                        <select value={profile.fabricWeightTier || ''} onChange={(event) => updateSkuProfile(profile.id, { fabricWeightTier: event.target.value || undefined })}>
+                          <option value="">克重档位未定</option>
+                          {fabricWeightTiers.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                        </select>
+                        <input value={profile.fabricWeightValue || ''} onChange={(event) => updateSkuProfile(profile.id, { fabricWeightValue: event.target.value })} placeholder="克重数值 (g/m²)" />
                       </div>
                       {profile.note && <p>{profile.note}</p>}
                     </div>

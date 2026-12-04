@@ -5,9 +5,10 @@ import { ImagePicker, LogoPicker, PromptPreview, PromptTemplatePanel, WorkbenchR
 import { assertEndpoint, endpointPayload, ratioToSize } from '../../lib/client';
 import { createDetailPresetFromAnalysis, normalizeDetailDisplayType, splitDetailLongImage, stitchDetailLongImage } from '../../lib/detailAnalysis';
 import { parseJsonObject, saveTextContent } from '../../lib/media';
-import { detailPresets } from '../../prompts/catalog';
+import { detailPresets, fabricWeightTiers } from '../../prompts/catalog';
 import type { DetailPreset, DetailPresetScreen } from '../../prompts/catalog';
 import { buildDetailAiAnalysisPrompt, buildDetailLongImageAnalysisPrompt, buildDetailPresetDeckBrief, buildDetailPresetSlidePrompt } from '../../prompts/image';
+import type { DetailProductData } from '../../prompts/image';
 import { useAppStore } from '../../store';
 import type { LogoAsset, Ratio, UploadedImage } from '../../types';
 import { Brain, Eraser, ImagePlus, LayoutDashboard, Plus, Save, Sparkles, Wand2, X } from 'lucide-react';
@@ -30,6 +31,8 @@ export function DetailModule() {
   const [resultText, setResultText] = React.useState('');
   const [detailSlideImages, setDetailSlideImages] = React.useState<Array<{ screenIndex: number; label: string; dataUrl: string; filename: string }>>([]);
   const [presetEditor, setPresetEditor] = React.useState<DetailPreset | null>(null);
+  const skuProfiles = useAppStore((state) => state.skuProfiles);
+  const [detailSkuId, setDetailSkuId] = React.useState('');
   const sizeColumns = useAppStore((state) => state.sizeColumns);
   const sizeRows = useAppStore((state) => state.sizeRows);
   const updateSizeColumns = useAppStore((state) => state.updateSizeColumns);
@@ -63,12 +66,19 @@ export function DetailModule() {
   const selectedIsCustom = customDetailPresets.some((preset) => preset.id === selectedPreset.id) || presetId === BLANK_PRESET_ID;
   const screenIndex = Math.max(0, Math.min(selectedPreset.screens.length - 1, Number(screenNumber) - 1 || 0));
   const selectedScreen = selectedPreset.screens[screenIndex] || selectedPreset.screens[0];
+  const linkedSkuProfile = skuProfiles.find((profile) => profile.id === detailSkuId);
+  const detailProductData: DetailProductData = {
+    fabricName: linkedSkuProfile?.fabric?.trim() || undefined,
+    fabricWeightTierLabel: fabricWeightTiers.find((item) => item.id === linkedSkuProfile?.fabricWeightTier)?.label,
+    fabricWeightValue: linkedSkuProfile?.fabricWeightValue?.trim() || undefined
+  };
   const deckBriefPrompt = buildDetailPresetDeckBrief({
     presetId,
     preset: selectedPreset,
     ratio,
     pageCount: selectedPreset.screenCount,
-    customPrompt
+    customPrompt,
+    productData: detailProductData
   });
   const slidePrompt = buildDetailPresetSlidePrompt({
     presetId,
@@ -76,7 +86,8 @@ export function DetailModule() {
     screenIndex,
     ratio,
     customPrompt,
-    language
+    language,
+    productData: detailProductData
   });
   const prompt = `${deckBriefPrompt}\n\n--- 当前详情页生图指令 ---\n${slidePrompt}`;
 
@@ -348,7 +359,8 @@ export function DetailModule() {
         screenIndex: pageIndex,
         ratio,
         customPrompt,
-        language
+        language,
+        productData: detailProductData
       });
       const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows), settings);
       state.setMessage(`正在生成详情页 ${index + 1}/${indexes.length}：${screen.label}`);
@@ -462,6 +474,12 @@ export function DetailModule() {
             setPresetId(value);
             setScreenNumber('1');
           }}
+        />
+        <SelectField
+          label="关联SKU档案（可选，带入面料/克重）"
+          value={detailSkuId}
+          options={[{ value: '', label: '不关联（克重等数据留占位）' }, ...skuProfiles.map((profile) => ({ value: profile.id, label: `${profile.sku} / ${profile.productName}` }))]}
+          onChange={setDetailSkuId}
         />
         <div className="field">
           <button type="button" onClick={analyzeProductPlan} className="btn primary">

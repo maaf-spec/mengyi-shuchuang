@@ -33,6 +33,9 @@ export function buildSettingsSummary(settings: AppSettings): string {
     `运行模式: ${hasNativeRuntime() ? 'Electron 完整模式' : '浏览器预览模式'}`,
     `图像分辨率: ${settings.imageResolution}`,
     `思考模式: ${settings.thinkingMode}`,
+    `配音模型: ${settings.speech?.model || 'tts-1'}（复用视觉/文本接口）`,
+    `默认音色: ${settings.speech?.voice || 'alloy'}`,
+    `克隆音色 ID: ${settings.speech?.cloneVoiceId ? '已配置' : '未配置'}`,
     '',
     ...sections
   ].join('\n');
@@ -45,7 +48,8 @@ export function cloneSettings(settings: AppSettings): AppSettings {
     video: { ...settings.video },
     imageResolution: settings.imageResolution,
     thinkingMode: settings.thinkingMode,
-    imageConstraints: imageConstraints(settings)
+    imageConstraints: imageConstraints(settings),
+    speech: settings.speech ? { ...settings.speech } : undefined
   };
 }
 
