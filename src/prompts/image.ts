@@ -391,11 +391,13 @@ export function buildPosterPrompt(args: {
 }): string {
   const custom = args.customPrompt.trim() ? `\nAdditional requirements: ${args.customPrompt.trim()}` : '';
   const points = (args.sellingPoints || '').trim() ? `\nSelling points to highlight: ${(args.sellingPoints || '').trim()}` : '';
-  const langRule = args.language === 'English' 
-    ? 'English text only' 
+  const langRule = !args.language || args.language === 'Simplified Chinese'
+    ? 'Chinese text'
+    : args.language === 'English'
+    ? 'English text only'
     : args.language === 'Chinese primary + English subtitle'
     ? 'Chinese text with English subtitles'
-    : 'Chinese text';
+    : `${args.language} text`;
   
   if (args.mode === 'clone') {
     return `You are a world-class family basics brand creative director. Recreate and enhance the reference poster design.
@@ -458,6 +460,8 @@ QUALITY: aspect ratio ${args.ratio}; include real typographic text elements, cle
 /** 详情页可带入的商品已填写数据（来自关联的 SKU 档案）；有值才填充对应 {{...}} 槽位，无值保持占位。 */
 export interface DetailProductData {
   fabricName?: string;
+  /** 商品信息面板「已确认面料/材质」手填值（依据洗标）；非空时是全套唯一的材质依据，优先级高于 SKU 面料名，禁止改写/猜测成分；留空时提示词明确禁止猜测成分 */
+  confirmedFabric?: string;
   fabricWeightTierLabel?: string;
   fabricWeightValue?: string;
   /** 关联 SKU 的目标人群原文（自由文本）；尺码屏版本为「自动」时据此推导版本，推导不出则用预设默认 */
@@ -503,9 +507,12 @@ export function buildDetailPresetSlidePrompt(args: {
   const screen = preset.screens[args.screenIndex] || preset.screens[0];
   const toneSkin = resolveDetailToneSkin(args.toneSkin);
   const itemSkin = args.itemSkin?.trim() && preset.itemSkins?.includes(args.itemSkin.trim()) ? args.itemSkin.trim() : undefined;
+  const confirmedFabric = args.productData?.confirmedFabric?.trim() || '';
   const fillWeightSlots = (text: string): string => {
     let out = text;
-    if (args.productData?.fabricName?.trim()) out = out.split('{{面料名称}}').join(args.productData.fabricName.trim());
+    // {{面料名称}} 槽位填充优先级：已确认面料/材质（洗标依据）> 关联 SKU 面料名 > 保持占位
+    const effectiveFabricName = confirmedFabric || args.productData?.fabricName?.trim();
+    if (effectiveFabricName) out = out.split('{{面料名称}}').join(effectiveFabricName);
     if (args.productData?.fabricWeightValue?.trim()) out = out.split('{{克重数值}}').join(args.productData.fabricWeightValue.trim());
     if (args.productData?.fabricWeightTierLabel?.trim()) out = out.split('{{保暖等级}}').join(args.productData.fabricWeightTierLabel.trim());
     return out;
@@ -520,10 +527,14 @@ export function buildDetailPresetSlidePrompt(args: {
   const screenGenerationPrompt = fillToneSkinSlots(fillWeightSlots(sizeContent?.generationPrompt ?? screen.generationPrompt));
   const suppliedData = [
     args.productData?.fabricName?.trim() ? `fabric name = ${args.productData.fabricName.trim()}` : '',
+    confirmedFabric ? `confirmed fabric/material (user-verified from the wash label) = ${confirmedFabric}` : '',
     args.productData?.fabricWeightTierLabel?.trim() ? `fabric weight tier / warmth level = ${args.productData.fabricWeightTierLabel.trim()}` : '',
     args.productData?.fabricWeightValue?.trim() ? `fabric weight value = ${args.productData.fabricWeightValue.trim()} g/m²` : '',
     args.productData?.packagingTier?.trim() ? `packaging tier = ${args.productData.packagingTier.trim()}` : ''
   ].filter(Boolean);
+  const fabricLine = confirmedFabric
+    ? `\n- Confirmed fabric/material (user-verified from the wash label): ${confirmedFabric} — this is the ONLY material basis for every screen; never rewrite it, never add, drop or alter any composition percentage, and never substitute another fabric.`
+    : `\n- Fabric/material is NOT user-confirmed: never guess or state any specific fabric composition or percentage anywhere on the screen; describe the material only in generic terms supported by the reference images.`;
   const packagingLine = args.productData?.packagingTier?.trim() ? `\n- Packaging tier (from the linked SKU profile): ${args.productData.packagingTier.trim()} — whenever this screen depicts packaging, render ONLY the ${args.productData.packagingTier.trim() === '盒装' ? 'GIFT BOX variant (gift box with lid, lining and folded set, gifting tone)' : 'SIMPLE variant (the exact product in its simple bag/bundle packaging with a factual contents list)'}; never upgrade simple packaging into a gift box or downgrade a gift box into simple packaging.` : '';
   const suppliedLine = suppliedData.length ? `\n- Supplied product data (from the linked SKU profile; the matching {{...}} slots above have already been filled with these exact values — use them verbatim. Any slot still shown as {{...}}, such as {{适合温度区间}}, has NO supplied value: render an obvious placeholder, never invent it): ${suppliedData.join('; ')}` : '';
   const custom = args.customPrompt.trim() ? `\nAdditional requirements: ${args.customPrompt.trim()}` : '';
@@ -544,7 +555,7 @@ Screen ${screen.index} / ${preset.screenCount}: ${screen.label}
 - Design: ${screen.design}
 - Copywriting: ${screenCopywriting}
 - Layout: ${screen.layout}
-- Display type: ${screen.displayType}${screen.params ? `\n- Adjustable parameters for this screen: ${screen.params}` : ''}${screen.dataSlots ? `\n- Data slots (fill ONLY from supplied product/SKU data; render an obvious placeholder where data is missing, never invent values): ${screen.dataSlots}` : ''}${suppliedLine}${sizeVariantLine}${packagingLine}
+- Display type: ${screen.displayType}${screen.params ? `\n- Adjustable parameters for this screen: ${screen.params}` : ''}${screen.dataSlots ? `\n- Data slots (fill ONLY from supplied product/SKU data; render an obvious placeholder where data is missing, never invent values): ${screen.dataSlots}` : ''}${suppliedLine}${fabricLine}${sizeVariantLine}${packagingLine}
 
 Base visual prompt:
 ${screenGenerationPrompt}
@@ -582,13 +593,18 @@ export function buildDetailPresetDeckBrief(args: {
   const toneSkin = resolveDetailToneSkin(args.toneSkin);
   const sizeVariant = resolveDetailSizeVariant(args.sizeVariant, args.productData?.audienceText);
   const itemSkin = args.itemSkin?.trim() && preset.itemSkins?.includes(args.itemSkin.trim()) ? args.itemSkin.trim() : undefined;
+  const confirmedFabricBrief = args.productData?.confirmedFabric?.trim() || '';
   const suppliedData = [
     args.productData?.fabricName?.trim() ? `面料：${args.productData.fabricName.trim()}` : '',
+    confirmedFabricBrief ? `已确认面料/材质：${confirmedFabricBrief}（依据洗标，全套唯一材质依据）` : '',
     args.productData?.fabricWeightTierLabel?.trim() ? `克重档位（保暖等级）：${args.productData.fabricWeightTierLabel.trim()}` : '',
     args.productData?.fabricWeightValue?.trim() ? `克重数值：${args.productData.fabricWeightValue.trim()} g/m²` : '',
     args.productData?.packagingTier?.trim() ? `包装档位：${args.productData.packagingTier.trim()}（包装屏按此档位走${args.productData.packagingTier.trim() === '盒装' ? '盒装' : '简装'}变体）` : ''
   ].filter(Boolean);
-  const suppliedLine = suppliedData.length ? `\n商品已填写数据（来自关联SKU档案）：${suppliedData.join('；')}。涉及面料、克重与保暖等级的页面只能引用这些已填写值；适合温度区间未填写，不得编造。` : '';
+  const suppliedLine = suppliedData.length ? `\n商品已填写数据（来自关联SKU档案与商品信息面板）：${suppliedData.join('；')}。涉及面料、克重与保暖等级的页面只能引用这些已填写值；适合温度区间未填写，不得编造。` : '';
+  const fabricBriefLine = confirmedFabricBrief
+    ? `\n材质口径：已确认面料/材质「${confirmedFabricBrief}」是唯一材质依据，禁止改写、增减或猜测其他成分。`
+    : `\n材质口径：面料/材质未经用户确认，禁止猜测任何具体成分或百分比，材质表述只用参考图可支持的泛称。`;
   const custom = args.customPrompt.trim() ? `\n补充要求：${args.customPrompt.trim()}` : '';
   return `
 你是全家基础内衣/家居详情页设计总监，请基于本地详情页预设输出一份页面生产说明。
@@ -596,7 +612,7 @@ export function buildDetailPresetDeckBrief(args: {
 整体风格：${preset.overallStyle}
 适用品类：${preset.suitableCategories}
 色彩系统：${toneSkin ? `${toneSkin.name} — ${toneSkin.desc}` : preset.colorPalette}${toneSkin ? `\n色调皮肤：${toneSkin.name}（全套统一使用该皮肤的色板、字体气质与背景调性，不得混用其他皮肤）` : ''}${itemSkin ? `\n单品类型：${itemSkin}（本套只做这一个单品，按皮肤分支的页面只写该单品的分支）` : ''}
-建议参考素材：${preset.suggestedRefInfo}${sizeVariant ? `\n尺码屏版本：${DETAIL_SIZE_VARIANT_LABELS[sizeVariant]}（${args.sizeVariant && args.sizeVariant !== 'auto' ? '界面手动覆盖' : '按关联 SKU 人群段自动'}，页面清单中尺码屏按此版本输出表结构）` : ''}${suppliedLine}
+建议参考素材：${preset.suggestedRefInfo}${sizeVariant ? `\n尺码屏版本：${DETAIL_SIZE_VARIANT_LABELS[sizeVariant]}（${args.sizeVariant && args.sizeVariant !== 'auto' ? '界面手动覆盖' : '按关联 SKU 人群段自动'}，页面清单中尺码屏按此版本输出表结构）` : ''}${suppliedLine}${fabricBriefLine}
 输出比例：${args.ratio}
 计划页数：${args.pageCount}
 

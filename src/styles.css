@@ -189,6 +189,35 @@ button:disabled {
   color: var(--accent-2);
   background: var(--panel-hover);
 }
+.topbar-language {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 12px;
+  font-size: var(--fs-12);
+}
+.topbar-language .topbar-language-label {
+  border: 0;
+  background: transparent;
+  min-height: 0;
+  padding: 0;
+}
+.topbar-language select,
+.topbar-language input {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-12);
+  min-height: 30px;
+  outline: none;
+}
+.topbar-language select { cursor: pointer; max-width: 118px; }
+.topbar-language input { width: 96px; }
 
 /* ============================================================
    左侧导航
@@ -2460,6 +2489,19 @@ input:focus, select:focus, textarea:focus {
   overflow: hidden;
   background: var(--panel);
 }
+.detail-info-panel {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+.detail-info-panel .panel-header.compact { padding: 0; }
+.detail-info-panel .status-box { margin: 0; }
+.detail-top-grid { margin: 0 0 4px; }
+.detail-section-head { margin-top: 16px; }
 .detail-preset-editor {
   margin-top: 12px;
   border: 1px solid var(--accent-3);

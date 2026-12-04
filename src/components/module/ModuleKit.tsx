@@ -405,6 +405,13 @@ export function buildSizeChartContext(columns: SizeChartColumn[], rows: SizeChar
   return result;
 }
 
+/** 尺码表文本输入版上下文（详情页商品信息面板的手填尺码表）；与表格版二选一，优先级由调用方决定。 */
+export function buildSizeChartTextContext(text: string): string {
+  const trimmed = text?.trim();
+  if (!trimmed) return '';
+  return `\n\n尺码表（用户文本输入）：\n${trimmed}\n提示：尺码表只作为详情页内容参考，必须尊重用户填写的数据，不要自行编造尺码。`;
+}
+
 export const defaultImageConstraints: ImageConstraintSettings = {
   enabled: true,
   lockColor: true,
@@ -551,6 +558,8 @@ export async function runTextAnalysis(args: {
   logo?: LogoAsset | null;
   sizeColumns?: SizeChartColumn[];
   sizeRows?: SizeChartRow[];
+  /** 尺码表文本输入；非空时优先于表格版尺码上下文（与表格二选一，不叠加） */
+  sizeChartText?: string;
   prompt: string;
   moduleName: string;
   filenamePrefix: string;
@@ -573,7 +582,8 @@ export async function runTextAnalysis(args: {
   args.state.setBusy(true);
   args.state.setError('');
   args.state.setMessage(args.message || '正在分析并生成文本...');
-  const finalPrompt = args.prompt + buildReferenceImageContext(args.images) + buildLogoContext(args.logo || null) + buildSizeChartContext(args.sizeColumns || [], args.sizeRows || []);
+  const sizeContext = args.sizeChartText?.trim() ? buildSizeChartTextContext(args.sizeChartText) : buildSizeChartContext(args.sizeColumns || [], args.sizeRows || []);
+  const finalPrompt = args.prompt + buildReferenceImageContext(args.images) + buildLogoContext(args.logo || null) + sizeContext;
   const referenceImages = [...args.images.map((img) => img.dataUrl)];
   if (args.logo?.dataUrl) referenceImages.push(args.logo.dataUrl);
   const res = await window.cloudatlas.analyzeImage({

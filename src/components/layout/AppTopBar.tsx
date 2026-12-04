@@ -1,5 +1,6 @@
 import { Menu, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { moduleMeta, modules, topWorkflowModules, type ModuleId } from '../../app/moduleRegistry';
+import { UI_LANGUAGE_OPTIONS } from '../../lib/language';
 import { useAppStore } from '../../store';
 
 export interface AppTopBarProps {
@@ -14,6 +15,10 @@ export interface AppTopBarProps {
 export function AppTopBar(props: AppTopBarProps) {
   const gallery = useAppStore((state) => state.gallery);
   const settings = useAppStore((state) => state.settings);
+  const uiLanguage = useAppStore((state) => state.uiLanguage);
+  const uiLanguageCustom = useAppStore((state) => state.uiLanguageCustom);
+  const setUiLanguage = useAppStore((state) => state.setUiLanguage);
+  const setUiLanguageCustom = useAppStore((state) => state.setUiLanguageCustom);
   const meta = moduleMeta[props.active];
   const endpointReady = [settings.image, settings.vision, settings.video]
     .filter((endpoint) => endpoint.apiKey.trim() && endpoint.baseUrl.trim() && endpoint.model.trim()).length;
@@ -43,6 +48,26 @@ export function AppTopBar(props: AppTopBarProps) {
       </nav>
       <div className="topbar-status">
         <span>{modules.find((item) => item.id === props.active)?.label || '模块'}</span>
+        <label className="topbar-language">
+          <span className="topbar-language-label">语言</span>
+          <select
+            value={uiLanguage}
+            title="全局生成语言（详情页、主图设计等模块共用）"
+            onChange={(event) => setUiLanguage(event.target.value)}
+          >
+            {UI_LANGUAGE_OPTIONS.map((item) => (
+              <option key={item.value} value={item.value}>{item.label}</option>
+            ))}
+          </select>
+          {uiLanguage === 'custom' && (
+            <input
+              value={uiLanguageCustom}
+              placeholder="输入语言名"
+              title="自定义语言名（原文写入生成提示词）"
+              onChange={(event) => setUiLanguageCustom(event.target.value)}
+            />
+          )}
+        </label>
         <span>{gallery.length} 素材</span>
         <span>{endpointReady}/3 模型</span>
         <button className="asset-dock-toggle" type="button" onClick={props.onToggleAssetPanel}>

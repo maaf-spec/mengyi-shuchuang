@@ -13,6 +13,7 @@ import {
   normalizeLayoutPreferences,
   normalizeSpeechSettings
 } from './defaults';
+import { DEFAULT_UI_LANGUAGE } from '../lib/language';
 
 interface AppState {
   settings: AppSettings;
@@ -28,6 +29,11 @@ interface AppState {
   channelPlans: ChannelPlan[];
   sizeColumns: SizeChartColumn[];
   sizeRows: SizeChartRow[];
+  /** 全局生成语言（顶栏右上角设置）：uiLanguage 是语言 id，uiLanguageCustom 是选「自定义语言」时自填的语言名 */
+  uiLanguage: string;
+  uiLanguageCustom: string;
+  setUiLanguage: (language: string) => void;
+  setUiLanguageCustom: (language: string) => void;
   updateSettings: (settings: Partial<AppSettings>) => void;
   updateLayout: (layout: Partial<LayoutPreferences>) => void;
   addGalleryItem: (item: Omit<GalleryItem, 'id' | 'createdAt'>) => Promise<GalleryItem>;
@@ -77,6 +83,10 @@ export const useAppStore = create<AppState>()(
       channelPlans: [] as ChannelPlan[],
       sizeColumns: defaultSizeColumns,
       sizeRows: defaultSizeRows,
+      uiLanguage: DEFAULT_UI_LANGUAGE,
+      uiLanguageCustom: '',
+      setUiLanguage: (language) => set({ uiLanguage: language }),
+      setUiLanguageCustom: (language) => set({ uiLanguageCustom: language }),
       updateSettings: (patch) => set((state) => ({
         settings: {
           ...state.settings,

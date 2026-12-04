@@ -4,12 +4,15 @@ import { ImagePicker, LogoPicker, ModuleShell, buildLogoContext, buildReferenceI
 import { assertEndpoint, endpointPayload, ratioToSize } from '../../lib/client';
 import { mainImageStructures, posterModes } from '../../prompts/catalog';
 import { buildPosterPrompt } from '../../prompts/image';
+import { resolvePromptLanguage, uiLanguageLabel } from '../../lib/language';
 import { useAppStore } from '../../store';
 import type { LogoAsset, Ratio, UploadedImage } from '../../types';
 
 export function PosterModule() {
   const settings = useAppStore((state) => state.settings);
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
+  const uiLanguage = useAppStore((state) => state.uiLanguage);
+  const uiLanguageCustom = useAppStore((state) => state.uiLanguageCustom);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
   const [logo, setLogo] = React.useState<LogoAsset | null>(null);
@@ -18,7 +21,8 @@ export function PosterModule() {
   const [holiday, setHoliday] = React.useState('五一劳动节');
   const [customPrompt, setCustomPrompt] = React.useState('');
   const [sellingPoints, setSellingPoints] = React.useState('');
-  const [language, setLanguage] = React.useState('Simplified Chinese');
+  // 语言读全局值（顶栏右上角统一设置），本模块不再单独维护语言状态
+  const language = resolvePromptLanguage(uiLanguage, uiLanguageCustom);
   const [structure, setStructure] = React.useState('product_copy');
   const prompt = buildPosterPrompt({ mode, ratio, customPrompt, holiday, language, sellingPoints, structure });
 
@@ -73,11 +77,7 @@ export function PosterModule() {
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
       <Field label="节日/主题"><input value={holiday} onChange={(e) => setHoliday(e.target.value)} /></Field>
       <Field label="卖点"><input value={sellingPoints} onChange={(e) => setSellingPoints(e.target.value)} placeholder="例如：柔软棉感、宽松好活动、裆扣方便穿脱" /></Field>
-      <SelectField label="语言" value={language} options={[
-        { value: 'Simplified Chinese', label: '中文' },
-        { value: 'English', label: '英文' },
-        { value: 'Chinese primary + English subtitle', label: '中英双语' }
-      ]} onChange={setLanguage} />
+      <Field label="语言（全局设置，见右上角）"><input value={uiLanguageLabel(uiLanguage, uiLanguageCustom)} disabled /></Field>
       <Field label="补充要求"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
     </ModuleShell>
   );

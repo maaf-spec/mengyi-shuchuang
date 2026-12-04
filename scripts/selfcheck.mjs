@@ -29,6 +29,7 @@ const requiredFiles = [
   'src/modules/settings/SettingsModule.tsx',
   'src/modules/video/VideoModule.tsx',
   'src/modules/detail/DetailModule.tsx',
+  'src/lib/language.ts',
   'src/modules/workspace/WorkspaceModule.tsx',
   'src/App.tsx',
   'src/familyWorkbench.ts',
@@ -112,7 +113,11 @@ const promptChecks = [
   'resolveDetailToneSkin',
   'getDetailSizeVariantContent',
   'resolveDetailSizeVariant',
-  'Packaging tier (from the linked SKU profile)'
+  'Packaging tier (from the linked SKU profile)',
+  // 批量生成台对齐：已确认面料/材质贯通（确认时唯一依据、未确认时禁止猜测成分）
+  'Confirmed fabric/material (user-verified from the wash label)',
+  'Fabric/material is NOT user-confirmed: never guess',
+  'confirmedFabric'
 ];
 
 const roadmapPromptChecks = [
@@ -194,6 +199,8 @@ const rendererChecks = [
   '色调皮肤',
   '单品类型',
   '尺码屏版本',
+  '自定义语言',
+  'resolvePromptLanguage',
   'packagingTier',
   '包装档位',
   'buildRetouchStudioPrompt',
@@ -291,6 +298,10 @@ const rendererChecks = [
   'buildContentDesignPrompt',
   '详情页预设',
   '分析长图生成预设',
+  '商品信息',
+  '已确认面料/材质',
+  '批量生成全套并拼长图',
+  '生成详情页说明',
   '识别模板可编辑区',
   '保存预设修改',
   'detail-preset-editor',
@@ -477,7 +488,7 @@ for (const needle of ['ensureCloudAtlasRuntime', 'createPreviewFallback', 'hasNa
 }
 
 const store = readTree('src/store');
-for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'width', 'height', 'targetSize', 'layout', 'updateLayout', 'normalizeLayoutPreferences', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive']) {
+for (const needle of ['customDetailPresets', 'addCustomDetailPreset', 'removeCustomDetailPreset', 'promptTemplates', 'addPromptTemplate', 'removePromptTemplate', 'endpointProfiles', 'addEndpointProfile', 'removeEndpointProfile', 'pendingAssetUses', 'sendAssetToModule', 'consumePendingAssetUses', 'updateGalleryItemMeta', 'width', 'height', 'targetSize', 'layout', 'updateLayout', 'normalizeLayoutPreferences', 'productionTasks', 'addProductionTask', 'updateProductionTask', 'skuProfiles', 'addSkuProfile', 'updateSkuProfile', 'channelPlans', 'addChannelPlan', 'updateChannelPlan', 'exportProjectArchive', 'importProjectArchive', 'uiLanguage', 'uiLanguageCustom', 'setUiLanguage', 'setUiLanguageCustom']) {
   assert(store.includes(needle), `missing store marker: ${needle}`);
 }
 for (const needle of ['imageConstraints', 'normalizeImageConstraints', 'lockConstruction', 'familySafety']) {
