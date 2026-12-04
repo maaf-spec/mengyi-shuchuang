@@ -165,6 +165,8 @@ export interface LocalSkuProfile {
   fabric?: string;
   fabricWeightTier?: string;
   fabricWeightValue?: string;
+  /** 包装档位：详情页包装屏按此走盒装/简装变体，不再靠模型猜 */
+  packagingTier?: '盒装' | '简装';
   colors?: string;
   sizes?: string;
   priceBand?: string;

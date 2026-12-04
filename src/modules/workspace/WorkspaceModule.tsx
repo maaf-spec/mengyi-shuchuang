@@ -36,6 +36,7 @@ export function WorkspaceModule() {
   const [fabric, setFabric] = React.useState('');
   const [fabricWeightTier, setFabricWeightTier] = React.useState('');
   const [fabricWeightValue, setFabricWeightValue] = React.useState('');
+  const [packagingTier, setPackagingTier] = React.useState<'' | '盒装' | '简装'>('');
   const [colors, setColors] = React.useState('');
   const [sizes, setSizes] = React.useState('');
   const [priceBand, setPriceBand] = React.useState('');
@@ -279,6 +280,7 @@ export function WorkspaceModule() {
       fabric,
       fabricWeightTier: fabricWeightTier || undefined,
       fabricWeightValue: fabricWeightValue.trim() || undefined,
+      packagingTier: packagingTier || undefined,
       colors,
       sizes,
       priceBand,
@@ -494,7 +496,7 @@ export function WorkspaceModule() {
                 <input value={sizes} onChange={(event) => setSizes(event.target.value)} placeholder="59/66/73/80/90" />
               </Field>
             </div>
-            <div className="compact-fields two">
+            <div className="compact-fields">
               <Field label="克重档位">
                 <select value={fabricWeightTier} onChange={(event) => setFabricWeightTier(event.target.value)}>
                   <option value="">不指定</option>
@@ -503,6 +505,13 @@ export function WorkspaceModule() {
               </Field>
               <Field label="克重数值 (g/m²)">
                 <input type="number" min="0" value={fabricWeightValue} onChange={(event) => setFabricWeightValue(event.target.value)} placeholder="按商品实际克重填写，可空" />
+              </Field>
+              <Field label="包装档位">
+                <select value={packagingTier} onChange={(event) => setPackagingTier(event.target.value as '' | '盒装' | '简装')}>
+                  <option value="">不指定</option>
+                  <option value="盒装">盒装</option>
+                  <option value="简装">简装</option>
+                </select>
               </Field>
             </div>
             <div className="compact-fields two">
@@ -588,6 +597,11 @@ export function WorkspaceModule() {
                           {fabricWeightTiers.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                         </select>
                         <input value={profile.fabricWeightValue || ''} onChange={(event) => updateSkuProfile(profile.id, { fabricWeightValue: event.target.value })} placeholder="克重数值 (g/m²)" />
+                        <select value={profile.packagingTier || ''} onChange={(event) => updateSkuProfile(profile.id, { packagingTier: (event.target.value || undefined) as LocalSkuProfile['packagingTier'] })}>
+                          <option value="">包装档位未定</option>
+                          <option value="盒装">盒装</option>
+                          <option value="简装">简装</option>
+                        </select>
                       </div>
                       {profile.note && <p>{profile.note}</p>}
                     </div>

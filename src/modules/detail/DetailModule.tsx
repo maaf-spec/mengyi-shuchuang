@@ -5,7 +5,7 @@ import { ImagePicker, LogoPicker, PromptPreview, PromptTemplatePanel, WorkbenchR
 import { assertEndpoint, endpointPayload, ratioToSize } from '../../lib/client';
 import { createDetailPresetFromAnalysis, normalizeDetailDisplayType, splitDetailLongImage, stitchDetailLongImage } from '../../lib/detailAnalysis';
 import { parseJsonObject, saveTextContent } from '../../lib/media';
-import { detailPresets, fabricWeightTiers } from '../../prompts/catalog';
+import { detailPresets, detailToneSkins, fabricWeightTiers } from '../../prompts/catalog';
 import type { DetailPreset, DetailPresetScreen } from '../../prompts/catalog';
 import { buildDetailAiAnalysisPrompt, buildDetailLongImageAnalysisPrompt, buildDetailPresetDeckBrief, buildDetailPresetSlidePrompt } from '../../prompts/image';
 import type { DetailProductData } from '../../prompts/image';
@@ -33,6 +33,9 @@ export function DetailModule() {
   const [presetEditor, setPresetEditor] = React.useState<DetailPreset | null>(null);
   const skuProfiles = useAppStore((state) => state.skuProfiles);
   const [detailSkuId, setDetailSkuId] = React.useState('');
+  const [toneSkinId, setToneSkinId] = React.useState<string>(detailToneSkins[0].id);
+  const [itemSkin, setItemSkin] = React.useState('');
+  const [sizeVariant, setSizeVariant] = React.useState<'auto' | 'adult' | 'kids' | 'dual' | 'single'>('auto');
   const sizeColumns = useAppStore((state) => state.sizeColumns);
   const sizeRows = useAppStore((state) => state.sizeRows);
   const updateSizeColumns = useAppStore((state) => state.updateSizeColumns);
@@ -70,15 +73,24 @@ export function DetailModule() {
   const detailProductData: DetailProductData = {
     fabricName: linkedSkuProfile?.fabric?.trim() || undefined,
     fabricWeightTierLabel: fabricWeightTiers.find((item) => item.id === linkedSkuProfile?.fabricWeightTier)?.label,
-    fabricWeightValue: linkedSkuProfile?.fabricWeightValue?.trim() || undefined
+    fabricWeightValue: linkedSkuProfile?.fabricWeightValue?.trim() || undefined,
+    audienceText: linkedSkuProfile?.targetAudience?.trim() || undefined,
+    packagingTier: linkedSkuProfile?.packagingTier || undefined
   };
+  const presetHasSizeScreen = selectedPreset.screens.some((screen) => screen.displayType === 'size');
+  const presetHasToneSkins = Boolean(selectedPreset.toneSkins?.length);
+  const selectedToneSkin = presetHasToneSkins ? detailToneSkins.find((item) => item.id === toneSkinId) || detailToneSkins[0] : undefined;
+  const effectiveItemSkin = selectedPreset.itemSkins?.includes(itemSkin) ? itemSkin : selectedPreset.itemSkins?.[0];
   const deckBriefPrompt = buildDetailPresetDeckBrief({
     presetId,
     preset: selectedPreset,
     ratio,
     pageCount: selectedPreset.screenCount,
     customPrompt,
-    productData: detailProductData
+    productData: detailProductData,
+    toneSkin: selectedToneSkin?.id,
+    itemSkin: effectiveItemSkin,
+    sizeVariant
   });
   const slidePrompt = buildDetailPresetSlidePrompt({
     presetId,
@@ -87,7 +99,10 @@ export function DetailModule() {
     ratio,
     customPrompt,
     language,
-    productData: detailProductData
+    productData: detailProductData,
+    toneSkin: selectedToneSkin?.id,
+    itemSkin: effectiveItemSkin,
+    sizeVariant
   });
   const prompt = `${deckBriefPrompt}\n\n--- 当前详情页生图指令 ---\n${slidePrompt}`;
 
@@ -360,7 +375,10 @@ export function DetailModule() {
         ratio,
         customPrompt,
         language,
-        productData: detailProductData
+        productData: detailProductData,
+        toneSkin: selectedToneSkin?.id,
+        itemSkin: effectiveItemSkin,
+        sizeVariant
       });
       const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + buildSizeChartContext(sizeColumns, sizeRows), settings);
       state.setMessage(`正在生成详情页 ${index + 1}/${indexes.length}：${screen.label}`);
@@ -475,12 +493,42 @@ export function DetailModule() {
             setScreenNumber('1');
           }}
         />
+        {presetHasToneSkins && (
+          <SelectField
+            label="色调皮肤"
+            value={selectedToneSkin?.id || toneSkinId}
+            options={detailToneSkins.map((item) => ({ value: item.id, label: item.name }))}
+            onChange={setToneSkinId}
+          />
+        )}
+        {selectedPreset.itemSkins?.length ? (
+          <SelectField
+            label="单品类型"
+            value={effectiveItemSkin || ''}
+            options={selectedPreset.itemSkins.map((item) => ({ value: item, label: item }))}
+            onChange={setItemSkin}
+          />
+        ) : null}
         <SelectField
-          label="关联SKU档案（可选，带入面料/克重）"
+          label="关联SKU档案（可选，带入面料/克重/包装）"
           value={detailSkuId}
           options={[{ value: '', label: '不关联（克重等数据留占位）' }, ...skuProfiles.map((profile) => ({ value: profile.id, label: `${profile.sku} / ${profile.productName}` }))]}
           onChange={setDetailSkuId}
         />
+        {presetHasSizeScreen && (
+          <SelectField
+            label="尺码屏版本"
+            value={sizeVariant}
+            options={[
+              { value: 'auto', label: '自动（关联SKU人群段优先，否则预设默认）' },
+              { value: 'adult', label: '成人版' },
+              { value: 'kids', label: '儿童版' },
+              { value: 'dual', label: '双体系版' },
+              { value: 'single', label: '单品裁剪版' }
+            ]}
+            onChange={(value) => setSizeVariant(value as typeof sizeVariant)}
+          />
+        )}
         <div className="field">
           <button type="button" onClick={analyzeProductPlan} className="btn primary">
             <Sparkles size={14} /> AI 分析产品方案
@@ -490,7 +538,7 @@ export function DetailModule() {
           {[
             `整体风格：${selectedPreset.overallStyle}`,
             `适用品类：${selectedPreset.suitableCategories}`,
-            `色彩系统：${selectedPreset.colorPalette}`,
+            `色彩系统：${selectedToneSkin ? `${selectedToneSkin.name}（${selectedToneSkin.desc}）` : selectedPreset.colorPalette}`,
             `参考素材：${selectedPreset.suggestedRefInfo}`,
             `当前页面：${selectedScreen.index}. ${selectedScreen.label}`,
             `页面结构：${selectedScreen.layout}`,

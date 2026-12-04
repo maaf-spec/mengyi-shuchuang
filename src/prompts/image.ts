@@ -1,5 +1,12 @@
 import type { Ratio } from '../types';
-import { resolveDetailPreset, type DetailPreset, type DetailPresetScreen } from './catalog';
+import { detailToneSkins, getDetailSizeVariantContent, resolveDetailPreset, type DetailPreset, type DetailPresetScreen, type DetailSizeVariant } from './catalog';
+
+/** 按 id 或名称解析色调皮肤（DetailModule 下拉传 id）；解析不到返回 undefined，builder 回落预设默认口径。 */
+export function resolveDetailToneSkin(toneSkin?: string) {
+  if (!toneSkin?.trim()) return undefined;
+  const key = toneSkin.trim();
+  return detailToneSkins.find((item) => item.id === key || item.name === key);
+}
 
 export function buildGarmentDetailPrompt(description: string): string {
   if (!description.trim()) return '';
@@ -453,7 +460,29 @@ export interface DetailProductData {
   fabricName?: string;
   fabricWeightTierLabel?: string;
   fabricWeightValue?: string;
+  /** 关联 SKU 的目标人群原文（自由文本）；尺码屏版本为「自动」时据此推导版本，推导不出则用预设默认 */
+  audienceText?: string;
+  /** 关联 SKU 的包装档位（盒装/简装）；包装屏按此走对应变体，不靠模型猜 */
+  packagingTier?: string;
 }
+
+/** 尺码屏版本选择：'auto' 或未传 = 按关联 SKU 人群段推导（全家/亲子→dual、儿童/青少年→kids、成人段→adult），推导不出返回 undefined（用预设写死版本）；传具体版本 = 手动覆盖。 */
+export function resolveDetailSizeVariant(sizeVariant: 'auto' | DetailSizeVariant | undefined, audienceText?: string): DetailSizeVariant | undefined {
+  if (sizeVariant && sizeVariant !== 'auto') return sizeVariant;
+  const audience = audienceText?.trim() || '';
+  if (!audience) return undefined;
+  if (/全家|亲子/.test(audience)) return 'dual';
+  if (/儿童|青少年|孩子|学生|童装/.test(audience)) return 'kids';
+  if (/成人|青年|中年|老年|男士|女士|男款|女款/.test(audience)) return 'adult';
+  return undefined;
+}
+
+export const DETAIL_SIZE_VARIANT_LABELS: Record<DetailSizeVariant, string> = {
+  adult: '成人版',
+  kids: '儿童版',
+  dual: '双体系版',
+  single: '单品裁剪版'
+};
 
 export function buildDetailPresetSlidePrompt(args: {
   presetId: string;
@@ -463,9 +492,17 @@ export function buildDetailPresetSlidePrompt(args: {
   customPrompt: string;
   language: string;
   productData?: DetailProductData;
+  /** 色调皮肤 id（detailToneSkins）；传入后全套只用该皮肤的色板/字体气质/背景调性，不再列出全部皮肤让模型自选 */
+  toneSkin?: string;
+  /** 单品预设选中的单品类型（preset.itemSkins 之一）；传入后按皮肤分支的屏只用该单品的分支 */
+  itemSkin?: string;
+  /** 尺码屏版本：'auto'（默认，按关联 SKU 人群段推导）或具体版本手动覆盖；仅对尺码屏生效 */
+  sizeVariant?: 'auto' | DetailSizeVariant;
 }): string {
   const preset = resolveDetailPreset(args.presetId, args.preset);
   const screen = preset.screens[args.screenIndex] || preset.screens[0];
+  const toneSkin = resolveDetailToneSkin(args.toneSkin);
+  const itemSkin = args.itemSkin?.trim() && preset.itemSkins?.includes(args.itemSkin.trim()) ? args.itemSkin.trim() : undefined;
   const fillWeightSlots = (text: string): string => {
     let out = text;
     if (args.productData?.fabricName?.trim()) out = out.split('{{面料名称}}').join(args.productData.fabricName.trim());
@@ -473,13 +510,21 @@ export function buildDetailPresetSlidePrompt(args: {
     if (args.productData?.fabricWeightTierLabel?.trim()) out = out.split('{{保暖等级}}').join(args.productData.fabricWeightTierLabel.trim());
     return out;
   };
-  const screenCopywriting = fillWeightSlots(screen.copywriting);
-  const screenGenerationPrompt = fillWeightSlots(screen.generationPrompt);
+  /** 通用屏文案里以「随色调皮肤」占位引用皮肤色板；选定皮肤后替换为该皮肤的具体色板说明。 */
+  const fillToneSkinSlots = (text: string): string => toneSkin ? text.split('随色调皮肤').join(`${toneSkin.name}（${toneSkin.desc}）`) : text;
+  /** 尺码屏版本覆盖：预设屏数据是静态写死的版本，生成时按解析出的版本替换该屏的文案与生成指令（内容与 makeSizeScreen 同源）。 */
+  const sizeVariant = screen.displayType === 'size' ? resolveDetailSizeVariant(args.sizeVariant, args.productData?.audienceText) : undefined;
+  const sizeContent = sizeVariant ? getDetailSizeVariantContent(sizeVariant, '随色调皮肤') : undefined;
+  const sizeVariantLine = sizeVariant ? `\n- Size chart version for this screen: ${DETAIL_SIZE_VARIANT_LABELS[sizeVariant]} (${sizeVariant}) — ${args.sizeVariant && args.sizeVariant !== 'auto' ? 'manually selected in the UI' : 'auto-derived from the linked SKU profile audience'}; the copywriting and base visual prompt below already follow this version, do not switch to another version.` : '';
+  const screenCopywriting = fillToneSkinSlots(fillWeightSlots(sizeContent?.copywriting ?? screen.copywriting));
+  const screenGenerationPrompt = fillToneSkinSlots(fillWeightSlots(sizeContent?.generationPrompt ?? screen.generationPrompt));
   const suppliedData = [
     args.productData?.fabricName?.trim() ? `fabric name = ${args.productData.fabricName.trim()}` : '',
     args.productData?.fabricWeightTierLabel?.trim() ? `fabric weight tier / warmth level = ${args.productData.fabricWeightTierLabel.trim()}` : '',
-    args.productData?.fabricWeightValue?.trim() ? `fabric weight value = ${args.productData.fabricWeightValue.trim()} g/m²` : ''
+    args.productData?.fabricWeightValue?.trim() ? `fabric weight value = ${args.productData.fabricWeightValue.trim()} g/m²` : '',
+    args.productData?.packagingTier?.trim() ? `packaging tier = ${args.productData.packagingTier.trim()}` : ''
   ].filter(Boolean);
+  const packagingLine = args.productData?.packagingTier?.trim() ? `\n- Packaging tier (from the linked SKU profile): ${args.productData.packagingTier.trim()} — whenever this screen depicts packaging, render ONLY the ${args.productData.packagingTier.trim() === '盒装' ? 'GIFT BOX variant (gift box with lid, lining and folded set, gifting tone)' : 'SIMPLE variant (the exact product in its simple bag/bundle packaging with a factual contents list)'}; never upgrade simple packaging into a gift box or downgrade a gift box into simple packaging.` : '';
   const suppliedLine = suppliedData.length ? `\n- Supplied product data (from the linked SKU profile; the matching {{...}} slots above have already been filled with these exact values — use them verbatim. Any slot still shown as {{...}}, such as {{适合温度区间}}, has NO supplied value: render an obvious placeholder, never invent it): ${suppliedData.join('; ')}` : '';
   const custom = args.customPrompt.trim() ? `\nAdditional requirements: ${args.customPrompt.trim()}` : '';
   const firstScreenConsistency = screen.index === 1 ? `
@@ -491,15 +536,15 @@ Create one complete ecommerce detail page screen in ${args.language} with aspect
 Preset name: ${preset.name}
 Overall style: ${preset.overallStyle}
 Suitable categories: ${preset.suitableCategories}
-Color palette: ${preset.colorPalette}
-Reference materials expected: ${preset.suggestedRefInfo}${preset.toneSkins?.length ? `\nTone skins (style is a switchable skin parameter, not a separate preset): ${preset.toneSkins.join(' / ')}` : ''}${preset.itemSkins?.length ? `\nItem skins (single-item preset; local screens switch content by skin): ${preset.itemSkins.join(' / ')}` : ''}
+Color palette: ${toneSkin ? `${toneSkin.name} — ${toneSkin.desc}` : preset.colorPalette}
+Reference materials expected: ${preset.suggestedRefInfo}${toneSkin ? `\nSelected tone skin: ${toneSkin.name} — ${toneSkin.desc}. Use ONLY this tone skin for the entire deck: its color palette, typography mood and background tone govern every screen. Do NOT mix in any other tone skin.` : preset.toneSkins?.length ? `\nTone skins (style is a switchable skin parameter, not a separate preset): ${preset.toneSkins.join(' / ')}` : ''}${itemSkin ? `\nSelected item skin: ${itemSkin}. This deck is for THIS single item only. For every screen whose content branches by item skin, use ONLY the ${itemSkin} branch and ignore all other branches.` : preset.itemSkins?.length ? `\nItem skins (single-item preset; local screens switch content by skin): ${preset.itemSkins.join(' / ')}` : ''}
 
 Screen ${screen.index} / ${preset.screenCount}: ${screen.label}
 - Style: ${screen.style}
 - Design: ${screen.design}
 - Copywriting: ${screenCopywriting}
 - Layout: ${screen.layout}
-- Display type: ${screen.displayType}${screen.params ? `\n- Adjustable parameters for this screen: ${screen.params}` : ''}${screen.dataSlots ? `\n- Data slots (fill ONLY from supplied product/SKU data; render an obvious placeholder where data is missing, never invent values): ${screen.dataSlots}` : ''}${suppliedLine}
+- Display type: ${screen.displayType}${screen.params ? `\n- Adjustable parameters for this screen: ${screen.params}` : ''}${screen.dataSlots ? `\n- Data slots (fill ONLY from supplied product/SKU data; render an obvious placeholder where data is missing, never invent values): ${screen.dataSlots}` : ''}${suppliedLine}${sizeVariantLine}${packagingLine}
 
 Base visual prompt:
 ${screenGenerationPrompt}
@@ -526,12 +571,22 @@ export function buildDetailPresetDeckBrief(args: {
   pageCount: number;
   customPrompt: string;
   productData?: DetailProductData;
+  /** 色调皮肤 id（detailToneSkins）；传入后说明里全套统一使用该皮肤，不混用其他皮肤 */
+  toneSkin?: string;
+  /** 单品预设选中的单品类型（preset.itemSkins 之一） */
+  itemSkin?: string;
+  /** 尺码屏版本：'auto'（默认，按关联 SKU 人群段推导）或具体版本手动覆盖 */
+  sizeVariant?: 'auto' | DetailSizeVariant;
 }): string {
   const preset = resolveDetailPreset(args.presetId, args.preset);
+  const toneSkin = resolveDetailToneSkin(args.toneSkin);
+  const sizeVariant = resolveDetailSizeVariant(args.sizeVariant, args.productData?.audienceText);
+  const itemSkin = args.itemSkin?.trim() && preset.itemSkins?.includes(args.itemSkin.trim()) ? args.itemSkin.trim() : undefined;
   const suppliedData = [
     args.productData?.fabricName?.trim() ? `面料：${args.productData.fabricName.trim()}` : '',
     args.productData?.fabricWeightTierLabel?.trim() ? `克重档位（保暖等级）：${args.productData.fabricWeightTierLabel.trim()}` : '',
-    args.productData?.fabricWeightValue?.trim() ? `克重数值：${args.productData.fabricWeightValue.trim()} g/m²` : ''
+    args.productData?.fabricWeightValue?.trim() ? `克重数值：${args.productData.fabricWeightValue.trim()} g/m²` : '',
+    args.productData?.packagingTier?.trim() ? `包装档位：${args.productData.packagingTier.trim()}（包装屏按此档位走${args.productData.packagingTier.trim() === '盒装' ? '盒装' : '简装'}变体）` : ''
   ].filter(Boolean);
   const suppliedLine = suppliedData.length ? `\n商品已填写数据（来自关联SKU档案）：${suppliedData.join('；')}。涉及面料、克重与保暖等级的页面只能引用这些已填写值；适合温度区间未填写，不得编造。` : '';
   const custom = args.customPrompt.trim() ? `\n补充要求：${args.customPrompt.trim()}` : '';
@@ -540,8 +595,8 @@ export function buildDetailPresetDeckBrief(args: {
 预设名称：${preset.name}
 整体风格：${preset.overallStyle}
 适用品类：${preset.suitableCategories}
-色彩系统：${preset.colorPalette}
-建议参考素材：${preset.suggestedRefInfo}${suppliedLine}
+色彩系统：${toneSkin ? `${toneSkin.name} — ${toneSkin.desc}` : preset.colorPalette}${toneSkin ? `\n色调皮肤：${toneSkin.name}（全套统一使用该皮肤的色板、字体气质与背景调性，不得混用其他皮肤）` : ''}${itemSkin ? `\n单品类型：${itemSkin}（本套只做这一个单品，按皮肤分支的页面只写该单品的分支）` : ''}
+建议参考素材：${preset.suggestedRefInfo}${sizeVariant ? `\n尺码屏版本：${DETAIL_SIZE_VARIANT_LABELS[sizeVariant]}（${args.sizeVariant && args.sizeVariant !== 'auto' ? '界面手动覆盖' : '按关联 SKU 人群段自动'}，页面清单中尺码屏按此版本输出表结构）` : ''}${suppliedLine}
 输出比例：${args.ratio}
 计划页数：${args.pageCount}
 

@@ -105,7 +105,14 @@ const promptChecks = [
   '200PX READABILITY VETO',
   'MAIN-IMAGE / FIRST-SCREEN CONSISTENCY',
   'COPY & NUMBERS RULE',
-  'SHOOT COMBO'
+  'SHOOT COMBO',
+  // 详情页接线修复：色调皮肤/单品类型由界面选中值贯通 builder，不再让模型自选
+  'Selected tone skin',
+  'Selected item skin',
+  'resolveDetailToneSkin',
+  'getDetailSizeVariantContent',
+  'resolveDetailSizeVariant',
+  'Packaging tier (from the linked SKU profile)'
 ];
 
 const roadmapPromptChecks = [
@@ -184,6 +191,11 @@ const rendererChecks = [
   '设计细节锁定',
   'buildIndoorShootPrompt',
   'buildOutdoorShootPrompt',
+  '色调皮肤',
+  '单品类型',
+  '尺码屏版本',
+  'packagingTier',
+  '包装档位',
   'buildRetouchStudioPrompt',
   '本地工具',
   'upscaleImage',

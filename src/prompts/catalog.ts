@@ -245,29 +245,44 @@ function makeWeightScreen(index: number, colorPalette: string): DetailPresetScre
   };
 }
 
-/** 尺码屏：成人版 / 儿童版 / 双体系版 / 单品裁剪版四种表结构，数值全量取用户填写的尺码表。 */
-function makeSizeScreen(index: number, variant: 'adult' | 'kids' | 'dual' | 'single', colorPalette: string): DetailPresetScreen {
-  const variantCopy: Record<string, string> = {
+/** 尺码屏版本：成人版 / 儿童版 / 双体系版 / 单品裁剪版四种表结构。 */
+export type DetailSizeVariant = 'adult' | 'kids' | 'dual' | 'single';
+
+/**
+ * 尺码屏某个版本的文案与生成指令（makeSizeScreen 与 builder 的运行时版本覆盖共用同一份内容，
+ * 保证预设写死版本与界面覆盖版本产出完全一致的提示词）。
+ */
+export function getDetailSizeVariantContent(variant: DetailSizeVariant, colorPalette: string): { copywriting: string; generationPrompt: string } {
+  const variantCopy: Record<DetailSizeVariant, string> = {
     adult: '成人版：尺码 XL/2XL/3XL/4XL 为主力（S/M/L 可选行）；列：尺码/建议身高/建议体重/胸围或腰围/衣长或裤长；数值以用户实测数据为准',
     kids: '儿童版：身高码 130/140/150/160/170/175/180/185/190；列：码/建议身高/建议体重/衣长或裤长；数值以用户实测数据为准',
     dual: '成人与儿童双体系并置：成人 XL-4XL（S/M/L 可选）+ 儿童青少年身高码 130-190，按商品人群段选用对应表；数值以用户实测数据为准',
     single: '单品裁剪版：T恤/背心显示衣长、胸围列；秋裤/保暖裤显示裤长、腰围列，按单品皮肤裁剪字段；数值以用户实测数据为准'
   };
-  const variantPrompt: Record<string, string> = {
+  const variantPrompt: Record<DetailSizeVariant, string> = {
     adult: 'Render the ADULT table: sizes XL/2XL/3XL/4XL as the core rows with S/M/L as optional rows; columns: size, suggested height, suggested weight, chest or waist, garment length or pants length.',
     kids: 'Render the KIDS/TEENS table: height codes 130/140/150/160/170/175/180/185/190; columns: code, suggested height, suggested weight, garment length or pants length.',
     dual: 'Render TWO blocks: adult sizes XL-4XL core (S/M/L optional) with height/weight/garment measurements, and kids/teens height codes 130-190 with height/weight/length. The block matching the product segment is primary.',
     single: 'Render the SINGLE-ITEM trimmed table: for tees/vests show garment length and chest columns; for pants show pants length and waist columns, chosen by the selected item skin.'
   };
   return {
+    copywriting: variantCopy[variant],
+    generationPrompt: `Composite size guide screen. ${variantPrompt[variant]} Include a garment measurement diagram and a fit note line （偏大/偏小提示， wording from supplied data). Use ONLY measurements supplied in the product size chart; every missing cell stays an empty placeholder. Never invent numbers. Palette follows the preset skin: ${colorPalette}.`
+  };
+}
+
+/** 尺码屏：成人版 / 儿童版 / 双体系版 / 单品裁剪版四种表结构，数值全量取用户填写的尺码表。 */
+function makeSizeScreen(index: number, variant: DetailSizeVariant, colorPalette: string): DetailPresetScreen {
+  const content = getDetailSizeVariantContent(variant, colorPalette);
+  return {
     index,
     label: '尺码屏 — 尺码表（通用屏）',
     style: '专业尺码对照，中性简洁，表格清晰易读',
     design: '量衣示意图 + 尺码表 + 偏大偏小提示行',
-    copywriting: variantCopy[variant],
+    copywriting: content.copywriting,
     layout: '上半量衣示意图，下半尺码表，底部提示行',
     displayType: 'size',
-    generationPrompt: `Composite size guide screen. ${variantPrompt[variant]} Include a garment measurement diagram and a fit note line （偏大/偏小提示， wording from supplied data). Use ONLY measurements supplied in the product size chart; every missing cell stays an empty placeholder. Never invent numbers. Palette follows the preset skin: ${colorPalette}.`,
+    generationPrompt: content.generationPrompt,
     params: '版本切换（成人版/儿童版/双体系/单品裁剪版）、显示列开关（身高/体重/胸围/腰围/衣长/裤长）、偏大偏小提示文案、色调皮肤',
     dataSlots: '尺码表全部数值（用户填写的尺码表）、偏大偏小提示'
   };
