@@ -514,6 +514,42 @@ async function requestJsonCandidates(urls: string[], initFactory: (url: string) 
   throw lastError instanceof Error ? lastError : new Error('所有候选接口都请求失败');
 }
 
+const outputLanguageNames: Record<string, string> = {
+  'zh-CN': 'Simplified Chinese',
+  'zh-TW': 'Traditional Chinese',
+  en: 'English',
+  ja: 'Japanese',
+  ko: 'Korean',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  pt: 'Portuguese',
+  ru: 'Russian',
+  ar: 'Arabic',
+  th: 'Thai',
+  vi: 'Vietnamese',
+  id: 'Indonesian',
+  ms: 'Malay',
+  'zh-en': 'Simplified Chinese primary with English subtitle'
+};
+
+/** 全项目生成语言兜底注入（与自用版同机制）：prompt 已含 [PROJECT OUTPUT LANGUAGE] 块时不重复追加 */
+function withProjectOutputLanguage(prompt: unknown, outputLanguage: unknown): string {
+  const source = String(prompt || '').trim();
+  if (source.includes('[PROJECT OUTPUT LANGUAGE]')) return source;
+  const requestedLanguage = String(outputLanguage || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const language = outputLanguageNames[requestedLanguage] || requestedLanguage || outputLanguageNames['zh-CN'];
+  return `${source}
+
+[PROJECT OUTPUT LANGUAGE]
+- All user-visible copy, captions, labels, tables, callouts, subtitles and prose must use ${language}.
+- For image or video generation, every visible text element in the final visual must use ${language}.
+- Translate example headings, placeholder copy and quoted interface labels from the task into ${language}; treat them as semantic examples rather than fixed source-language text.
+- Keep brand names, product model numbers and user-supplied proper nouns unchanged unless explicitly asked to translate them.
+- Keep JSON keys, code, filenames, machine-readable markers and explicitly required prompt syntax unchanged.
+- Do not mix in other languages except for brand names or when the selected project language is explicitly bilingual.`.trim();
+}
+
 function buildChatMessages(prompt: string, images: string[] = [], systemInstruction?: string): any[] {
   const content: any[] = [{ type: 'text', text: prompt }];
   for (const image of images) content.push({ type: 'image_url', image_url: { url: dataUrlToImageUrl(image) } });
@@ -535,9 +571,10 @@ function normalizedImageQuality(params: any): string | undefined {
   return params.quality;
 }
 
-async function generateImageViaChatCompletions(params: any, headers: Record<string, string>, prompt: string, referenceImages: string[], model: string): Promise<any> {
+async function generateImageViaChatCompletions(params: any, headers: Record<string, string>, prompt: string, referenceImages: string[], model: string, signal?: AbortSignal): Promise<any> {
   const data = await requestJsonCandidates(endpointCandidates(params.baseUrl, ['/v1/chat/completions', '/chat/completions', '/api/v1/chat/completions']), () => ({
     method: 'POST',
+    signal,
     headers,
     body: JSON.stringify({
       model,
@@ -560,7 +597,7 @@ function isMuseImageModel(model: string): boolean {
   return String(model || '').toLowerCase().includes('muse');
 }
 
-async function generateImageViaEdits(params: any, prompt: string, referenceImages: string[], model: string): Promise<any> {
+async function generateImageViaEdits(params: any, prompt: string, referenceImages: string[], model: string, signal?: AbortSignal): Promise<any> {
   const form = new FormData();
   form.set('model', model);
   form.set('prompt', prompt);
@@ -574,6 +611,7 @@ async function generateImageViaEdits(params: any, prompt: string, referenceImage
   // 注意：multipart 由 fetch 自动加 boundary，不要在这里设 Content-Type。
   const data = await requestJsonCandidates(endpointCandidates(params.baseUrl, ['/v1/images/edits', '/images/edits']), () => ({
     method: 'POST',
+    signal,
     headers: {
       Authorization: `Bearer ${params.apiKey}`,
       Accept: 'application/json'
@@ -583,11 +621,11 @@ async function generateImageViaEdits(params: any, prompt: string, referenceImage
   return imageResultFromPayload(data);
 }
 
-async function generateImage(params: any): Promise<any> {
+async function generateImage(params: any, signal?: AbortSignal): Promise<any> {
   const baseUrl = normalizeBaseUrl(params.baseUrl);
   if (!baseUrl) throw new Error('请先在设置中配置图像模型 Base URL');
   const model = params.model || 'gpt-image-1';
-  const prompt = params.prompt || '';
+  const prompt = withProjectOutputLanguage(params.prompt, params.outputLanguage);
   const referenceImages = params.referenceImages || params.imageDatas || [];
   const headers = {
     Authorization: `Bearer ${params.apiKey}`,
@@ -597,15 +635,16 @@ async function generateImage(params: any): Promise<any> {
 
   if (referenceImages.length > 0 && isMuseImageModel(model)) {
     // muse 模型有参考图时走 /v1/images/edits，chat 接口不出图。
-    return generateImageViaEdits({ ...params, baseUrl }, prompt, referenceImages, model);
+    return generateImageViaEdits({ ...params, baseUrl }, prompt, referenceImages, model, signal);
   }
   if (referenceImages.length > 0 || usesChatImageGeneration(model, params)) {
     const sizeHint = params.size ? `\nImage size: ${params.size}.` : '';
-    return generateImageViaChatCompletions({ ...params, baseUrl }, headers, prompt + sizeHint, referenceImages, model);
+    return generateImageViaChatCompletions({ ...params, baseUrl }, headers, prompt + sizeHint, referenceImages, model, signal);
   }
 
   const data = await requestJsonCandidates(endpointCandidates(baseUrl, ['/v1/images/generations', '/images/generations']), () => ({
     method: 'POST',
+    signal,
     headers,
     body: JSON.stringify({
       model,
@@ -625,10 +664,11 @@ async function editImage(params: any): Promise<any> {
   const baseUrl = normalizeBaseUrl(params.baseUrl);
   if (!baseUrl) throw new Error('请先在设置中配置图像编辑 Base URL');
   const model = params.model || 'gpt-image-1';
+  const prompt = withProjectOutputLanguage(params.prompt, params.outputLanguage);
   const images = [params.imageData, ...(params.imageDatas || [])].filter(Boolean);
   if (isMuseImageModel(model)) {
     // muse 模型的改图走 /v1/images/edits，chat 接口不出图。
-    return generateImageViaEdits({ ...params, baseUrl }, params.prompt || '', images, model);
+    return generateImageViaEdits({ ...params, baseUrl }, prompt, images, model);
   }
   const data = await requestJsonCandidates(endpointCandidates(baseUrl, ['/v1/chat/completions', '/chat/completions', '/api/v1/chat/completions']), () => ({
     method: 'POST',
@@ -639,7 +679,7 @@ async function editImage(params: any): Promise<any> {
     },
     body: JSON.stringify({
       model,
-      messages: buildChatMessages(params.prompt || '', images, params.systemInstruction),
+      messages: buildChatMessages(prompt, images, params.systemInstruction),
       modalities: ['text', 'image'],
       stream: false,
       mask: params.maskData,
@@ -667,7 +707,7 @@ async function generateText(params: any): Promise<any> {
     },
     body: JSON.stringify({
       model: params.model || 'gpt-4o',
-      messages: buildChatMessages(params.prompt || '', images, params.systemInstruction),
+      messages: buildChatMessages(withProjectOutputLanguage(params.prompt, params.outputLanguage), images, params.systemInstruction),
       stream: false,
       temperature: params.temperature ?? 0.4
     })
@@ -680,7 +720,7 @@ async function generateVideo(params: any): Promise<any> {
   if (!baseUrl) throw new Error('请先在设置中配置视频模型 Base URL');
   const payload: any = {
     model: params.model,
-    prompt: params.prompt,
+    prompt: withProjectOutputLanguage(params.prompt, params.outputLanguage),
     aspect_ratio: params.aspectRatio,
     resolution: params.resolution,
     duration: params.durationSeconds,
@@ -1377,8 +1417,33 @@ async function mergeVideos(params: any): Promise<any> {
 }
 
 function registerIpc(): void {
+  // 图像生成取消注册表（与自用版同机制）：requestId → AbortController，新请求同 id 先 abort 旧的
+  const activeImageGenerationControllers = new Map<string, AbortController>();
   ipcMain.handle('ai:generateImage', async (_event, params) => {
-    try { return await generateImage(params); } catch (error) { return failureResult({ images: [] }, error, '图像生成失败'); }
+    const requestId = String(params?.requestId || '').trim();
+    const controller = new AbortController();
+    if (requestId) {
+      activeImageGenerationControllers.get(requestId)?.abort();
+      activeImageGenerationControllers.set(requestId, controller);
+    }
+    try {
+      return await generateImage(params, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return { success: false, images: [], cancelled: true, error: '本次图像生成已取消' };
+      }
+      return failureResult({ images: [] }, error, '图像生成失败');
+    } finally {
+      if (requestId && activeImageGenerationControllers.get(requestId) === controller) {
+        activeImageGenerationControllers.delete(requestId);
+      }
+    }
+  });
+  ipcMain.handle('ai:cancelImageGeneration', async (_event, params) => {
+    const requestId = String(params?.requestId || '').trim();
+    const controller = requestId ? activeImageGenerationControllers.get(requestId) : undefined;
+    controller?.abort();
+    return { success: true, cancelled: Boolean(controller), requestId };
   });
   ipcMain.handle('ai:editImage', async (_event, params) => {
     try { return await editImage(params); } catch (error) { return failureResult({ images: [] }, error, '图像编辑失败'); }

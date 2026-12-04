@@ -36,6 +36,7 @@ function createPreviewFallback(): CloudAtlasApi {
   return {
     generateSpeech: () => Promise.resolve({ success: false, error: previewRuntimeMessage }),
     generateImage: failedImageResult,
+    cancelImageGeneration: () => Promise.resolve({ success: false }),
     editImage: failedImageResult,
     generateText: failedTextResult,
     analyzeImage: failedTextResult,
@@ -82,11 +83,30 @@ export async function pickImages(): Promise<UploadedImage[]> {
   return result.files.map((file) => ({ ...file, id: crypto.randomUUID() }));
 }
 
+/**
+ * 全项目生成语言解析器（由 store 在创建后注册，避免 client 与 store 循环依赖）。
+ * endpointPayload 统一带上 outputLanguage，主进程据此做兜底语言注入。
+ */
+let outputLanguageResolver: (() => string) | null = null;
+
+export function registerOutputLanguageResolver(resolver: () => string): void {
+  outputLanguageResolver = resolver;
+}
+
+export function currentOutputLanguage(): string {
+  try {
+    return outputLanguageResolver?.() || 'Simplified Chinese';
+  } catch {
+    return 'Simplified Chinese';
+  }
+}
+
 export function endpointPayload(endpoint: { apiKey: string; baseUrl: string; model: string }) {
   return {
     apiKey: endpoint.apiKey.trim(),
     baseUrl: endpoint.baseUrl.trim().replace(/\/+$/, ''),
-    model: endpoint.model.trim()
+    model: endpoint.model.trim(),
+    outputLanguage: currentOutputLanguage()
   };
 }
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { Field, SelectField } from '../../components/forms/FormControls';
 import { ImageConstraintPanel } from '../../components/module/ModuleKit';
 import { buildSettingsSummary, cloneSettings, endpointHealth } from '../../lib/generation';
+import { UI_LANGUAGE_OPTIONS } from '../../lib/language';
 import { useAppStore } from '../../store';
 import { normalizeSpeechSettings } from '../../store/defaults';
 import type { AppSettings, SpeechSettings } from '../../types';
@@ -10,6 +11,10 @@ import { Eraser, PackageCheck, Save } from 'lucide-react';
 export function SettingsModule() {
   const settings = useAppStore((state) => state.settings);
   const updateSettings = useAppStore((state) => state.updateSettings);
+  const uiLanguage = useAppStore((state) => state.uiLanguage);
+  const uiLanguageCustom = useAppStore((state) => state.uiLanguageCustom);
+  const setUiLanguage = useAppStore((state) => state.setUiLanguage);
+  const setUiLanguageCustom = useAppStore((state) => state.setUiLanguageCustom);
   const endpointProfiles = useAppStore((state) => state.endpointProfiles);
   const addEndpointProfile = useAppStore((state) => state.addEndpointProfile);
   const removeEndpointProfile = useAppStore((state) => state.removeEndpointProfile);
@@ -58,6 +63,7 @@ export function SettingsModule() {
   };
   const applyEndpointProfile = () => {
     if (!selectedEndpointProfile) return;
+    // 全局生成语言是 store 独立状态、不在接口存档（AppSettings）内，套用存档不会覆盖当前语言设置（与自用版一致）
     updateSettings(cloneSettings(selectedEndpointProfile.settings));
   };
   const deleteEndpointProfile = () => {
@@ -193,6 +199,16 @@ export function SettingsModule() {
       </section>
       <section className="settings-section">
         <h3>通用参数</h3>
+        <SelectField
+          label="全项目生成语言"
+          value={uiLanguage}
+          options={UI_LANGUAGE_OPTIONS.map((item) => ({ value: item.value, label: item.label }))}
+          onChange={setUiLanguage}
+        />
+        {uiLanguage === 'custom' && (
+          <Field label="自定义语言名称"><input value={uiLanguageCustom} onChange={(event) => setUiLanguageCustom(event.target.value)} placeholder="例如：菲律宾语、荷兰语、土耳其语" /></Field>
+        )}
+        <p className="section-note">统一控制所有模块生成的文案、图片中文字、详情页标签和视频字幕；顶部栏也可随时切换。</p>
         <SelectField
           label="图片清晰度"
           value={settings.imageResolution}

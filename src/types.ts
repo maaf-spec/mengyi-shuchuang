@@ -215,6 +215,8 @@ export interface AiImageResult {
   images: string[];
   text?: string;
   error?: string;
+  /** 被 ai:cancelImageGeneration 取消时为 true */
+  cancelled?: boolean;
   raw?: unknown;
 }
 
@@ -246,6 +248,7 @@ export interface AiSpeechResult {
 export interface CloudAtlasApi {
   generateSpeech(params: unknown): Promise<AiSpeechResult>;
   generateImage(params: unknown): Promise<AiImageResult>;
+  cancelImageGeneration(params: unknown): Promise<{ success: boolean; cancelled?: boolean; requestId?: string }>;
   editImage(params: unknown): Promise<AiImageResult>;
   generateText(params: unknown): Promise<AiTextResult>;
   analyzeImage(params: unknown): Promise<AiTextResult>;

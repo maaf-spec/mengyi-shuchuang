@@ -13,7 +13,8 @@ import {
   normalizeLayoutPreferences,
   normalizeSpeechSettings
 } from './defaults';
-import { DEFAULT_UI_LANGUAGE } from '../lib/language';
+import { DEFAULT_UI_LANGUAGE, resolvePromptLanguage } from '../lib/language';
+import { registerOutputLanguageResolver } from '../lib/client';
 
 interface AppState {
   settings: AppSettings;
@@ -335,6 +336,12 @@ export const useAppStore = create<AppState>()(
     }
   )
 );
+
+// 把全局语言状态注册给 client 层：所有生成 payload 统一带 outputLanguage（语言不在 settings/接口存档内，套用存档不会覆盖它）
+registerOutputLanguageResolver(() => {
+  const state = useAppStore.getState();
+  return resolvePromptLanguage(state.uiLanguage, state.uiLanguageCustom);
+});
 
 export function getImageEndpoint() {
   return useAppStore.getState().settings.image;

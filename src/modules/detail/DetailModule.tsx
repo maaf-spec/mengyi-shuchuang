@@ -1,7 +1,7 @@
 import React from 'react';
 import { SizeChartEditor } from '../../components/SizeChartEditor';
 import { Field, SelectField } from '../../components/forms/FormControls';
-import { ImagePicker, LogoPicker, PromptPreview, PromptTemplatePanel, WorkbenchResultArea, buildLogoContext, buildReferenceImageContext, buildSizeChartContext, buildSizeChartTextContext, ratioOptions, runTextAnalysis, useGenerateState, withImageConstraints } from '../../components/module/ModuleKit';
+import { ImagePicker, LogoPicker, PromptPreview, PromptTemplatePanel, WorkbenchResultArea, buildLogoContext, buildReferenceImageContext, buildSizeChartContext, ratioOptions, runTextAnalysis, useGenerateState, withImageConstraints } from '../../components/module/ModuleKit';
 import { assertEndpoint, endpointPayload, ratioToSize } from '../../lib/client';
 import { createDetailPresetFromAnalysis, normalizeDetailDisplayType, splitDetailLongImage, stitchDetailLongImage } from '../../lib/detailAnalysis';
 import { parseJsonObject, saveTextContent } from '../../lib/media';
@@ -36,8 +36,11 @@ export function DetailModule() {
   const [customPrompt, setCustomPrompt] = React.useState('');
   const [resultText, setResultText] = React.useState('');
   const [detailSlideImages, setDetailSlideImages] = React.useState<DetailSlideImage[]>([]);
-  // 商品信息面板（批量生成台布局）：尺码表文本输入与已确认面料/材质手填值
-  const [sizeChartText, setSizeChartText] = React.useState('');
+  // 批量生成进度与取消（与自用版同机制）：进度状态驱动「取消批量生成（x/y）」按钮，ref 供循环内同步读取
+  const [batchProgress, setBatchProgress] = React.useState<{ completed: number; total: number; cancelRequested: boolean } | null>(null);
+  const batchCancelRequestedRef = React.useRef(false);
+  const currentDetailRequestIdRef = React.useRef<string | null>(null);
+  // 商品信息区（批量生成台布局）：已确认面料/材质手填值（尺码表只用表格编辑器，与自用版一致）
   const [confirmedFabric, setConfirmedFabric] = React.useState('');
   const confirmedFabricAutoRef = React.useRef('');
   const [presetEditor, setPresetEditor] = React.useState<DetailPreset | null>(null);
@@ -100,8 +103,8 @@ export function DetailModule() {
     audienceText: linkedSkuProfile?.targetAudience?.trim() || undefined,
     packagingTier: linkedSkuProfile?.packagingTier || undefined
   };
-  // 尺码表双来源优先级：商品信息面板的「尺码表」文本输入优先；文本留空时才用下方表格编辑器（SizeChartEditor）的数据。两处生成路径（逐屏生图/AI 分析/说明）统一走这一份上下文，不叠加。
-  const sizeChartContext = sizeChartText.trim() ? buildSizeChartTextContext(sizeChartText) : buildSizeChartContext(sizeColumns, sizeRows);
+  // 尺码表只用表格编辑器（SizeChartEditor）数据生成上下文，逐屏生图/AI 分析/说明三条路径统一走这一份。
+  const sizeChartContext = buildSizeChartContext(sizeColumns, sizeRows);
   const presetHasSizeScreen = selectedPreset.screens.some((screen) => screen.displayType === 'size');
   const presetHasToneSkins = Boolean(selectedPreset.toneSkins?.length);
   const selectedToneSkin = presetHasToneSkins ? detailToneSkins.find((item) => item.id === toneSkinId) || detailToneSkins[0] : undefined;
@@ -200,7 +203,6 @@ export function DetailModule() {
     logo,
     sizeColumns,
     sizeRows,
-    sizeChartText,
     prompt: deckBriefPrompt,
     moduleName: `详情页说明 / ${selectedPreset.name}`,
     filenamePrefix: `detail_brief_${selectedPreset.id}`,
@@ -376,8 +378,8 @@ export function DetailModule() {
     }
   };
 
-  /** 生成指定屏并合并进待拼接列表；成功返回合并后的全部已生成屏，失败返回 null（错误已写入 state） */
-  const generateSlides = async (indexes: number[]): Promise<DetailSlideImage[] | null> => {
+  /** 生成指定屏并合并进待拼接列表；返回合并后的全部已生成屏与是否被取消，失败返回 null（错误已写入 state） */
+  const generateSlides = async (indexes: number[]): Promise<{ slides: DetailSlideImage[]; cancelled: boolean } | null> => {
     const endpoint = settings.image;
     const endpointError = assertEndpoint(endpoint, '图像模型');
     if (endpointError) {
@@ -389,70 +391,123 @@ export function DetailModule() {
       return null;
     }
 
+    const isBatch = indexes.length > 1;
     state.setBusy(true);
     state.setError('');
-    const nextSlides: DetailSlideImage[] = [];
-    for (let index = 0; index < indexes.length; index += 1) {
-      const pageIndex = indexes[index];
-      const screen = selectedPreset.screens[pageIndex] || selectedPreset.screens[0];
-      const pagePrompt = buildDetailPresetSlidePrompt({
-        presetId,
-        preset: selectedPreset,
-        screenIndex: pageIndex,
-        ratio,
-        customPrompt,
-        language,
-        productData: detailProductData,
-        toneSkin: selectedToneSkin?.id,
-        itemSkin: effectiveItemSkin,
-        sizeVariant
-      });
-      const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + sizeChartContext, settings);
-      state.setMessage(`正在生成详情页 ${index + 1}/${indexes.length}：${screen.label}`);
-      const referenceImages = [...images.map((img) => img.dataUrl)];
-      if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
-      const res = await window.cloudatlas.generateImage({
-        ...endpointPayload(endpoint),
-        prompt: finalPrompt,
-        referenceImages,
-        aspectRatio: ratio,
-        size: ratioToSize(ratio, settings.imageResolution),
-        resolution: settings.imageResolution,
-        thinkingMode: settings.thinkingMode
-      });
-      if (!res.success || !res.images?.[0]) {
-        state.setBusy(false);
-        state.setError(res.error || `第 ${screen.index} 屏生成失败`);
-        return null;
-      }
-      const filename = `detail_${selectedPreset.id}_${String(screen.index).padStart(2, '0')}_${Date.now()}.png`;
-      await addGalleryItem({
-        type: 'image',
-        moduleName: `详情页 / ${selectedPreset.name}`,
-        filename,
-        dataUrl: res.images[0],
-        prompt: finalPrompt,
-        targetSize: ratioToSize(ratio, settings.imageResolution),
-        targetResolution: settings.imageResolution,
-        sourceImageDataUrl: images[0]?.dataUrl,
-        sourceImageFilename: images[0]?.filename,
-        sourceImageLabel: '原始参考图'
-      });
-      nextSlides.push({
-        screenIndex: pageIndex,
-        label: `${screen.index}. ${screen.label}`,
-        dataUrl: res.images[0],
-        filename
-      });
+    if (isBatch) {
+      // 批量生成从空白待拼接列表开始（与自用版一致），逐屏增量写入，已完成屏在取消/中断时保留
+      batchCancelRequestedRef.current = false;
+      currentDetailRequestIdRef.current = null;
+      setDetailSlideImages([]);
+      setBatchProgress({ completed: 0, total: indexes.length, cancelRequested: false });
     }
+    const collected: DetailSlideImage[] = [];
+    let cancelled = false;
+    try {
+      for (let index = 0; index < indexes.length; index += 1) {
+        if (isBatch && batchCancelRequestedRef.current) {
+          cancelled = true;
+          break;
+        }
+        const pageIndex = indexes[index];
+        const screen = selectedPreset.screens[pageIndex] || selectedPreset.screens[0];
+        const pagePrompt = buildDetailPresetSlidePrompt({
+          presetId,
+          preset: selectedPreset,
+          screenIndex: pageIndex,
+          ratio,
+          customPrompt,
+          language,
+          productData: detailProductData,
+          toneSkin: selectedToneSkin?.id,
+          itemSkin: effectiveItemSkin,
+          sizeVariant
+        });
+        const finalPrompt = withImageConstraints(pagePrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + sizeChartContext, settings);
+        state.setMessage(`正在生成详情页 ${index + 1}/${indexes.length}：${screen.label}`);
+        const referenceImages = [...images.map((img) => img.dataUrl)];
+        if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
+        const requestId = `detail_${Date.now()}_${crypto.randomUUID()}`;
+        currentDetailRequestIdRef.current = requestId;
+        const res = await window.cloudatlas.generateImage({
+          ...endpointPayload(endpoint),
+          requestId,
+          prompt: finalPrompt,
+          referenceImages,
+          aspectRatio: ratio,
+          size: ratioToSize(ratio, settings.imageResolution),
+          resolution: settings.imageResolution,
+          thinkingMode: settings.thinkingMode
+        });
+        currentDetailRequestIdRef.current = null;
+        if (!res.success || !res.images?.[0]) {
+          if (isBatch && (batchCancelRequestedRef.current || res.cancelled)) {
+            cancelled = true;
+            break;
+          }
+          state.setError(res.error || `第 ${screen.index} 屏生成失败`);
+          return null;
+        }
+        const filename = `detail_${selectedPreset.id}_${String(screen.index).padStart(2, '0')}_${Date.now()}.png`;
+        await addGalleryItem({
+          type: 'image',
+          moduleName: `详情页 / ${selectedPreset.name}`,
+          filename,
+          dataUrl: res.images[0],
+          prompt: finalPrompt,
+          targetSize: ratioToSize(ratio, settings.imageResolution),
+          targetResolution: settings.imageResolution,
+          sourceImageDataUrl: images[0]?.dataUrl,
+          sourceImageFilename: images[0]?.filename,
+          sourceImageLabel: '原始参考图'
+        });
+        collected.push({
+          screenIndex: pageIndex,
+          label: `${screen.index}. ${screen.label}`,
+          dataUrl: res.images[0],
+          filename
+        });
+        if (isBatch) {
+          setDetailSlideImages([...collected].sort((a, b) => a.screenIndex - b.screenIndex));
+          setBatchProgress({ completed: collected.length, total: indexes.length, cancelRequested: batchCancelRequestedRef.current });
+          if (batchCancelRequestedRef.current) {
+            cancelled = true;
+            break;
+          }
+        }
+      }
+    } finally {
+      currentDetailRequestIdRef.current = null;
+      if (isBatch) setBatchProgress(null);
+      state.setBusy(false);
+    }
+    const baseSlides = isBatch ? [] : detailSlideImages;
     const mergedSlides = [
-      ...detailSlideImages.filter((item) => !nextSlides.some((slide) => slide.screenIndex === item.screenIndex)),
-      ...nextSlides
+      ...baseSlides.filter((item) => !collected.some((slide) => slide.screenIndex === item.screenIndex)),
+      ...collected
     ].sort((a, b) => a.screenIndex - b.screenIndex);
     setDetailSlideImages(mergedSlides);
-    state.setBusy(false);
-    state.setMessage(indexes.length > 1 ? '详情页全套生成完成，已进入右侧资产库' : '当前详情页生成完成，已进入右侧资产库');
-    return mergedSlides;
+    if (cancelled) {
+      state.setMessage(`已取消批量生成，已完成并保留 ${collected.length}/${indexes.length} 屏${collected.length >= 2 ? '，可手动拼接已完成部分' : ''}`);
+    } else {
+      state.setMessage(indexes.length > 1 ? '详情页全套生成完成，已进入右侧资产库' : '当前详情页生成完成，已进入右侧资产库');
+    }
+    return { slides: mergedSlides, cancelled };
+  };
+
+  /** 取消批量生成：先置取消标记（循环在当前屏结束后停批），再中止在途的图像生成请求 */
+  const cancelBatchGeneration = async () => {
+    batchCancelRequestedRef.current = true;
+    setBatchProgress((current) => current ? { ...current, cancelRequested: true } : current);
+    state.setMessage('正在取消批量生成，已完成的页面会保留...');
+    const requestId = currentDetailRequestIdRef.current;
+    if (requestId) {
+      try {
+        await window.cloudatlas.cancelImageGeneration({ requestId });
+      } catch (error) {
+        console.warn('取消当前详情页生成请求失败，将在当前屏结束后停止:', error);
+      }
+    }
   };
 
   /** 把给定屏图拼成详情页长图并入库（手动拼接与「批量生成全套并拼长图」一键流程共用） */
@@ -483,11 +538,11 @@ export function DetailModule() {
 
   const stitchGeneratedSlides = () => void stitchSlides(detailSlideImages);
 
-  /** 一键流程：全套逐屏生成 → 成功后立即把本套全部屏图拼成长图 */
+  /** 一键流程：全套逐屏生成 → 全部成功后立即把本套全部屏图拼成长图（被取消时不自动拼，保留已完成屏供手动拼接） */
   const generateAllAndStitch = async () => {
-    const slides = await generateSlides(selectedPreset.screens.map((_, index) => index));
-    if (slides && slides.length >= 2) {
-      await stitchSlides(slides);
+    const result = await generateSlides(selectedPreset.screens.map((_, index) => index));
+    if (result && !result.cancelled && result.slides.length >= 2) {
+      await stitchSlides(result.slides);
     }
   };
 
@@ -503,6 +558,18 @@ export function DetailModule() {
           <span><b>04</b> 入库</span>
         </div>
         <ImagePicker images={images} setImages={setImages} label="上传产品参考图" targetModule="详情页产品图" />
+        <SelectField
+          label="详情页预设"
+          value={presetId}
+          options={allDetailPresets.map((preset) => ({
+            value: preset.id,
+            label: `${customDetailPresets.some((item) => item.id === preset.id) ? '自定义 · ' : ''}${preset.name} · ${preset.screenCount}屏`
+          }))}
+          onChange={(value) => {
+            setPresetId(value);
+            setScreenNumber('1');
+          }}
+        />
         <div className="detail-editor-grid detail-top-grid">
           <SelectField
             label="当前屏"
@@ -519,52 +586,63 @@ export function DetailModule() {
         </div>
         <Field label="卖点/补充要求"><textarea value={customPrompt} onChange={(event) => setCustomPrompt(event.target.value)} /></Field>
         <PromptTemplatePanel scope="详情页" label="详情页补充" value={customPrompt} onApply={setCustomPrompt} />
-        <div className="detail-info-panel">
-          <div className="panel-header compact">
-            <strong>商品信息（Logo / 尺码 / 材质）</strong>
-            <span>材质依据洗标确认，留空时 AI 禁止猜测成分</span>
+        <details className="detail-compact-section" open>
+          <summary>商品信息（Logo / 尺码 / 材质）</summary>
+          <div className="detail-compact-body">
+            <p className="section-note">材质依据洗标确认，留空时 AI 禁止猜测成分。</p>
+            <LogoPicker logo={logo} setLogo={setLogo} />
+            <div className="size-chart-section">
+              <details>
+                <summary>尺码表</summary>
+                <SizeChartEditor
+                  columns={sizeColumns}
+                  rows={sizeRows}
+                  onColumnsChange={updateSizeColumns}
+                  onRowsChange={updateSizeRows}
+                />
+              </details>
+            </div>
+            <Field label="已确认面料/材质（选填）">
+              <textarea value={confirmedFabric} onChange={(event) => setConfirmedFabric(event.target.value)} placeholder="例如：95%棉、5%氨纶（依据洗标）。留空时 AI 禁止猜测成分。" />
+            </Field>
           </div>
-          <LogoPicker logo={logo} setLogo={setLogo} />
-          <Field label="尺码表">
-            <input value={sizeChartText} onChange={(event) => setSizeChartText(event.target.value)} placeholder="例如：XL 适合100-120斤、2XL 适合120-140斤、3XL 适合140-160斤（文本输入优先于下方表格）" />
-          </Field>
-          <Field label="已确认面料/材质（选填）">
-            <textarea value={confirmedFabric} onChange={(event) => setConfirmedFabric(event.target.value)} placeholder="例如：95%棉、5%氨纶（依据洗标）。留空时 AI 禁止猜测成分。" />
-          </Field>
-        </div>
-        <div className="size-chart-section">
-          <details>
-            <summary>尺码表（表格编辑，文本留空时生效）</summary>
-            <SizeChartEditor
-              columns={sizeColumns}
-              rows={sizeRows}
-              onColumnsChange={updateSizeColumns}
-              onRowsChange={updateSizeRows}
-            />
-          </details>
-        </div>
-        <div className="detail-info-panel">
-          <div className="panel-header compact">
-            <strong>AI 产品方案与预设说明</strong>
-            <span>AI 分析生成的模板会另存为自定义预设</span>
+        </details>
+        <details className="detail-compact-section" open>
+          <summary>AI 产品方案与预设说明</summary>
+          <div className="detail-compact-body">
+            <p className="section-note">AI 分析生成的模板会另存为自定义预设。</p>
+            <div className="field">
+              <button type="button" onClick={analyzeProductPlan} className="btn primary">
+                <Sparkles size={14} /> AI 分析产品方案
+              </button>
+            </div>
+            <pre className="status-box">
+              {[
+                `整体风格：${selectedPreset.overallStyle}`,
+                `适用品类：${selectedPreset.suitableCategories}`,
+                `色彩系统：${selectedToneSkin ? `${selectedToneSkin.name}（${selectedToneSkin.desc}）` : selectedPreset.colorPalette}`,
+                `参考素材：${selectedPreset.suggestedRefInfo}`,
+                `当前页面：${selectedScreen.index}. ${selectedScreen.label}`,
+                `页面结构：${selectedScreen.layout}`,
+                `文案槽位：${selectedScreen.copywriting}`
+              ].join('\n')}
+            </pre>
           </div>
-          <div className="field">
-            <button type="button" onClick={analyzeProductPlan} className="btn primary">
-              <Sparkles size={14} /> AI 分析产品方案
-            </button>
+        </details>
+        <details className="detail-compact-section">
+          <summary>从详情长图识别预设（可选）</summary>
+          <div className="detail-compact-body">
+            <div className="field">
+              <span>详情页长图模板（可选）</span>
+              <ImagePicker images={templateImages} setImages={setTemplateImages} max={1} label="上传详情页长图" targetModule="详情页长图模板" />
+            </div>
+            <div className="actions">
+              <button className="btn" type="button" disabled={state.busy || templateImages.length === 0} onClick={analyzeTemplateImage}>
+                <Brain size={17} /> 分析长图生成预设
+              </button>
+            </div>
           </div>
-          <pre className="status-box">
-            {[
-              `整体风格：${selectedPreset.overallStyle}`,
-              `适用品类：${selectedPreset.suitableCategories}`,
-              `色彩系统：${selectedToneSkin ? `${selectedToneSkin.name}（${selectedToneSkin.desc}）` : selectedPreset.colorPalette}`,
-              `参考素材：${selectedPreset.suggestedRefInfo}`,
-              `当前页面：${selectedScreen.index}. ${selectedScreen.label}`,
-              `页面结构：${selectedScreen.layout}`,
-              `文案槽位：${selectedScreen.copywriting}`
-            ].join('\n')}
-          </pre>
-        </div>
+        </details>
         <div className="actions">
           <button className="btn primary" type="button" disabled={state.busy} onClick={generateBrief}>
             <Wand2 size={17} /> {state.busy ? '生成中...' : '生成详情页说明'}
@@ -575,6 +653,11 @@ export function DetailModule() {
           <button className="btn" type="button" disabled={state.busy} onClick={() => void generateAllAndStitch()}>
             <LayoutDashboard size={17} /> 批量生成全套并拼长图
           </button>
+          {batchProgress && (
+            <button className="btn" type="button" onClick={() => void cancelBatchGeneration()}>
+              <X size={17} /> {batchProgress.cancelRequested ? `正在取消（${batchProgress.completed}/${batchProgress.total}）` : `取消批量生成（${batchProgress.completed}/${batchProgress.total}）`}
+            </button>
+          )}
           <button className="btn" type="button" disabled={!resultText} onClick={() => saveTextContent(resultText, `detail_brief_${selectedPreset.id}_${Date.now()}.txt`)}>
             <Save size={17} /> 保存文本
           </button>
@@ -588,31 +671,34 @@ export function DetailModule() {
             </button>
           )}
         </div>
-        <div className="field">
-          <span>详情页长图模板（可选）</span>
-          <ImagePicker images={templateImages} setImages={setTemplateImages} max={1} label="上传详情页长图" targetModule="详情页长图模板" />
-        </div>
-        <div className="actions">
-          <button className="btn" type="button" disabled={state.busy || templateImages.length === 0} onClick={analyzeTemplateImage}>
-            <Brain size={17} /> 分析长图生成预设
-          </button>
-        </div>
+        {detailSlideImages.length > 0 && (
+          <div className="detail-stitch-panel">
+            <div className="panel-header compact">
+              <strong>已生成详情页屏幕</strong>
+              <span>{detailSlideImages.length} 屏</span>
+            </div>
+            <div className="detail-slide-strip">
+              {detailSlideImages.map((slide) => (
+                <button className="detail-slide-card" type="button" key={`${slide.screenIndex}_${slide.filename}`} title={slide.filename}>
+                  <img src={slide.dataUrl} alt={slide.label} />
+                  <span>{slide.label}</span>
+                </button>
+              ))}
+            </div>
+            <div className="actions">
+              <button className="btn" type="button" disabled={state.busy || detailSlideImages.length < 2} onClick={stitchGeneratedSlides}>
+                <LayoutDashboard size={17} /> 重新拼接详情页长图
+              </button>
+              <button className="btn ghost" type="button" disabled={state.busy} onClick={() => setDetailSlideImages([])}>
+                <Eraser size={17} /> 清空待拼接
+              </button>
+            </div>
+          </div>
+        )}
         <div className="panel-header compact detail-section-head">
-          <strong>预设与识别模板</strong>
-          <span>预设、色调皮肤、单品类型、尺码屏版本与关联 SKU 在此设置</span>
+          <strong>识别模板与附加设置</strong>
+          <span>色调皮肤、单品类型、尺码屏版本与关联 SKU 在此设置</span>
         </div>
-        <SelectField
-          label="详情页预设"
-          value={presetId}
-          options={allDetailPresets.map((preset) => ({
-            value: preset.id,
-            label: `${customDetailPresets.some((item) => item.id === preset.id) ? '自定义 · ' : ''}${preset.name} · ${preset.screenCount}屏`
-          }))}
-          onChange={(value) => {
-            setPresetId(value);
-            setScreenNumber('1');
-          }}
-        />
         {presetHasToneSkins && (
           <SelectField
             label="色调皮肤"
@@ -707,30 +793,6 @@ export function DetailModule() {
             <button className="btn" type="button" onClick={saveEditedDetailPreset}>
               <Save size={16} /> 保存预设修改
             </button>
-          </div>
-        )}
-        {detailSlideImages.length > 0 && (
-          <div className="detail-stitch-panel">
-            <div className="panel-header compact">
-              <strong>已生成详情页屏幕</strong>
-              <span>{detailSlideImages.length} 屏</span>
-            </div>
-            <div className="detail-slide-strip">
-              {detailSlideImages.map((slide) => (
-                <button className="detail-slide-card" type="button" key={`${slide.screenIndex}_${slide.filename}`} title={slide.filename}>
-                  <img src={slide.dataUrl} alt={slide.label} />
-                  <span>{slide.label}</span>
-                </button>
-              ))}
-            </div>
-            <div className="actions">
-              <button className="btn" type="button" disabled={state.busy || detailSlideImages.length < 2} onClick={stitchGeneratedSlides}>
-                <LayoutDashboard size={17} /> 拼接详情页长图
-              </button>
-              <button className="btn ghost" type="button" disabled={state.busy} onClick={() => setDetailSlideImages([])}>
-                <Eraser size={17} /> 清空待拼接
-              </button>
-            </div>
           </div>
         )}
         {state.error && <div className="alert error">{state.error}</div>}

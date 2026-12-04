@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 contextBridge.exposeInMainWorld('cloudatlas', {
   generateImage: (params: unknown) => ipcRenderer.invoke('ai:generateImage', params),
+  cancelImageGeneration: (params: unknown) => ipcRenderer.invoke('ai:cancelImageGeneration', params),
   editImage: (params: unknown) => ipcRenderer.invoke('ai:editImage', params),
   generateText: (params: unknown) => ipcRenderer.invoke('ai:generateText', params),
   analyzeImage: (params: unknown) => ipcRenderer.invoke('ai:generateText', params),

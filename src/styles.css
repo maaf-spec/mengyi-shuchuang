@@ -2500,6 +2500,31 @@ input:focus, select:focus, textarea:focus {
 }
 .detail-info-panel .panel-header.compact { padding: 0; }
 .detail-info-panel .status-box { margin: 0; }
+.detail-compact-section {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.detail-compact-section > summary {
+  padding: 10px 12px;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.detail-compact-section > summary::-webkit-details-marker { display: none; }
+.detail-compact-body {
+  padding: 0 10px 10px;
+  display: grid;
+  gap: 10px;
+}
+.detail-compact-body .status-box { margin: 0; }
+.detail-compact-body .size-chart-section { margin-bottom: 0; }
+.detail-compact-body .section-note { margin: 0; }
 .detail-top-grid { margin: 0 0 4px; }
 .detail-section-head { margin-top: 16px; }
 .detail-preset-editor {

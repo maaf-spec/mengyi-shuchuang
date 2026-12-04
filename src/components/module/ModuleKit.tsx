@@ -3,6 +3,7 @@ import { Eraser, Film, ImagePlus, PackageCheck, Save, Sparkles, Trash2, Wand2 } 
 import { useAppStore } from '../../store';
 import type { AppSettings, GalleryItem, ImageConstraintSettings, LocalModelProfile, LocalPromptTemplate, LogoAsset, LogoPlacement, Ratio, SizeChartColumn, SizeChartRow, UploadedImage } from '../../types';
 import { assertEndpoint, endpointPayload, pickImages, ratioToSize } from '../../lib/client';
+import { appendProjectOutputLanguage } from '../../lib/language';
 import { assetFileUrl, loadImageFromFile } from '../../lib/imageStorage';
 import { Field, type Option } from '../forms/FormControls';
 import { ratios } from '../../prompts/catalog';
@@ -160,13 +161,20 @@ export function PromptTemplatePanel(props: {
 }
 
 export const REFERENCE_LABEL_SUGGESTIONS = ['正面', '背面', '侧面', '领口', '袖口', '裆部', '脚口', '面料', '印花', '吊牌'];
+export const COLORWAY_LABEL_SUGGESTIONS = ['花色1', '花色2', '花色3', '花色4', '浅色', '深色'];
+export const MODEL_LABEL_SUGGESTIONS = ['正脸', '半身', '全身', '发型', '肤色', '体型'];
 
-export function ImagePicker(props: { images: UploadedImage[]; setImages: (images: UploadedImage[]) => void; max?: number; label?: string; targetModule?: string }) {
+export type ImagePickerKind = 'colorway' | 'model';
+
+export function ImagePicker(props: { images: UploadedImage[]; setImages: (images: UploadedImage[]) => void; max?: number; label?: string; targetModule?: string; kind?: ImagePickerKind }) {
   const max = props.max ?? 10;
   const gallery = useAppStore((state) => state.gallery);
   const pendingAssetUses = useAppStore((state) => state.pendingAssetUses);
   const consumePendingAssetUses = useAppStore((state) => state.consumePendingAssetUses);
   const targetModule = props.targetModule || props.label || '通用参考图';
+  const labelSuggestions = props.kind === 'colorway' ? COLORWAY_LABEL_SUGGESTIONS : props.kind === 'model' ? MODEL_LABEL_SUGGESTIONS : REFERENCE_LABEL_SUGGESTIONS;
+  const labelTitle = (idx: number) => (props.kind === 'model' ? '模特特征' : props.kind === 'colorway' ? `花色 ${idx + 1} 名称` : '角度/部位');
+  const labelPlaceholder = (idx: number) => (props.kind === 'model' ? '正脸/全身/发型...' : props.kind === 'colorway' ? `可选，默认作为花色 ${idx + 1}` : '正面/背面/侧面...');
   const galleryImages = React.useMemo(
     () => gallery.filter((item) => item.type === 'image' && (item.dataUrl || item.filePath)).slice(0, 24),
     [gallery]
@@ -229,15 +237,23 @@ export function ImagePicker(props: { images: UploadedImage[]; setImages: (images
               <img src={img.dataUrl} alt={img.filename} />
             </div>
             <div className="reference-card-body">
-              <div className="reference-card-name">{idx + 1}. {img.filename}</div>
+              <div className="reference-card-name">
+                {idx + 1}. {img.filename}
+                {props.kind === 'colorway' && (
+                  <span style={{ marginLeft: '8px', padding: '1px 6px', borderRadius: '999px', background: '#eef2ff', color: '#3f4a6b', fontSize: '11px', whiteSpace: 'nowrap' }}>P{idx + 1} · 花色图</span>
+                )}
+                {props.kind === 'model' && (
+                  <span style={{ marginLeft: '8px', padding: '1px 6px', borderRadius: '999px', background: '#eef2ff', color: '#3f4a6b', fontSize: '11px', whiteSpace: 'nowrap' }}>模特图</span>
+                )}
+              </div>
               <div className="reference-card-fields">
                 <div className="reference-card-field">
-                  <label>角度/部位</label>
+                  <label>{labelTitle(idx)}</label>
                   <input
                     type="text"
                     value={img.referenceLabel || ''}
                     onChange={(e) => updateImageField(img.id, 'referenceLabel', e.target.value)}
-                    placeholder="正面/背面/侧面..."
+                    placeholder={labelPlaceholder(idx)}
                   />
                 </div>
                 <div className="reference-card-field">
@@ -250,7 +266,7 @@ export function ImagePicker(props: { images: UploadedImage[]; setImages: (images
                   />
                 </div>
                 <div className="reference-label-suggestions">
-                  {REFERENCE_LABEL_SUGGESTIONS.map((label) => (
+                  {labelSuggestions.map((label) => (
                     <button
                       key={label}
                       type="button"
@@ -405,13 +421,6 @@ export function buildSizeChartContext(columns: SizeChartColumn[], rows: SizeChar
   return result;
 }
 
-/** 尺码表文本输入版上下文（详情页商品信息面板的手填尺码表）；与表格版二选一，优先级由调用方决定。 */
-export function buildSizeChartTextContext(text: string): string {
-  const trimmed = text?.trim();
-  if (!trimmed) return '';
-  return `\n\n尺码表（用户文本输入）：\n${trimmed}\n提示：尺码表只作为详情页内容参考，必须尊重用户填写的数据，不要自行编造尺码。`;
-}
-
 export const defaultImageConstraints: ImageConstraintSettings = {
   enabled: true,
   lockColor: true,
@@ -429,7 +438,9 @@ export function imageConstraints(settings: AppSettings): ImageConstraintSettings
 
 export function withImageConstraints(prompt: string, settings: AppSettings): string {
   const constraints = imageConstraints(settings);
-  if (!constraints.enabled) return prompt;
+  // 全项目生成语言（第二层）：所有生图 prompt 末尾统一追加输出语言块，与主进程兜底注入靠标记去重
+  const { uiLanguage, uiLanguageCustom } = useAppStore.getState();
+  if (!constraints.enabled) return appendProjectOutputLanguage(prompt, uiLanguage, uiLanguageCustom);
   const lines = [
     '',
     '[GLOBAL IMAGE GENERATION CONSTRAINTS - APPLY TO THIS TASK]',
@@ -443,7 +454,7 @@ export function withImageConstraints(prompt: string, settings: AppSettings): str
     constraints.extraNegative.trim() ? `- Extra negative constraints: ${constraints.extraNegative.trim()}` : '',
     constraints.qualityReport ? '- After the image instruction, internally check: color drift, pattern loss, changed hardware, changed silhouette, immodest or segment-mismatched presentation, unreadable text and platform suitability before finalizing.' : ''
   ].filter(Boolean);
-  return `${prompt}\n${lines.join('\n')}`;
+  return appendProjectOutputLanguage(`${prompt}\n${lines.join('\n')}`, uiLanguage, uiLanguageCustom);
 }
 
 export function ImageConstraintPanel() {
@@ -558,8 +569,6 @@ export async function runTextAnalysis(args: {
   logo?: LogoAsset | null;
   sizeColumns?: SizeChartColumn[];
   sizeRows?: SizeChartRow[];
-  /** 尺码表文本输入；非空时优先于表格版尺码上下文（与表格二选一，不叠加） */
-  sizeChartText?: string;
   prompt: string;
   moduleName: string;
   filenamePrefix: string;
@@ -582,7 +591,7 @@ export async function runTextAnalysis(args: {
   args.state.setBusy(true);
   args.state.setError('');
   args.state.setMessage(args.message || '正在分析并生成文本...');
-  const sizeContext = args.sizeChartText?.trim() ? buildSizeChartTextContext(args.sizeChartText) : buildSizeChartContext(args.sizeColumns || [], args.sizeRows || []);
+  const sizeContext = buildSizeChartContext(args.sizeColumns || [], args.sizeRows || []);
   const finalPrompt = args.prompt + buildReferenceImageContext(args.images) + buildLogoContext(args.logo || null) + sizeContext;
   const referenceImages = [...args.images.map((img) => img.dataUrl)];
   if (args.logo?.dataUrl) referenceImages.push(args.logo.dataUrl);
