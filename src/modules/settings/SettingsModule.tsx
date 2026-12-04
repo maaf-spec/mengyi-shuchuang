@@ -2,7 +2,7 @@ import React from 'react';
 import { Field, SelectField } from '../../components/forms/FormControls';
 import { ImageConstraintPanel } from '../../components/module/ModuleKit';
 import { buildSettingsSummary, cloneSettings, endpointHealth } from '../../lib/generation';
-import { UI_LANGUAGE_OPTIONS } from '../../lib/language';
+import { UI_LANGUAGE_OPTIONS, uiLanguageLabel } from '../../lib/language';
 import { useAppStore } from '../../store';
 import { normalizeSpeechSettings } from '../../store/defaults';
 import type { AppSettings, SpeechSettings } from '../../types';
@@ -47,7 +47,7 @@ export function SettingsModule() {
     vision: '视觉分析/文本',
     video: '视频生成'
   };
-  const summary = buildSettingsSummary(settings);
+  const summary = buildSettingsSummary(settings, uiLanguageLabel(uiLanguage, uiLanguageCustom));
   const saveEndpointProfile = () => {
     const profile = addEndpointProfile({
       name: endpointProfileName.trim() || `接口配置 ${new Date().toLocaleString()}`,

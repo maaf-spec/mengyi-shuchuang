@@ -14,7 +14,7 @@ export function endpointHealth(endpoint: AppSettings['image']) {
   };
 }
 
-export function buildSettingsSummary(settings: AppSettings): string {
+export function buildSettingsSummary(settings: AppSettings, languageLabel?: string): string {
   const sections = ([
     ['图像生成/编辑', settings.image],
     ['视觉分析/文本', settings.vision],
@@ -33,6 +33,7 @@ export function buildSettingsSummary(settings: AppSettings): string {
     `运行模式: ${hasNativeRuntime() ? 'Electron 完整模式' : '浏览器预览模式'}`,
     `图像分辨率: ${settings.imageResolution}`,
     `思考模式: ${settings.thinkingMode}`,
+    ...(languageLabel ? [`全项目生成语言: ${languageLabel}`] : []),
     `配音模型: ${settings.speech?.model || 'tts-1'}（复用视觉/文本接口）`,
     `默认音色: ${settings.speech?.voice || 'alloy'}`,
     `克隆音色 ID: ${settings.speech?.cloneVoiceId ? '已配置' : '未配置'}`,

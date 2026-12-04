@@ -18,6 +18,9 @@ export function ModelProfilePanel(props: {
   setModelProfile: (value: string) => void;
   fitText: string;
   setFitText: (value: string) => void;
+  modelImages?: UploadedImage[];
+  setModelImages?: (images: UploadedImage[]) => void;
+  modelReferenceTarget?: string;
 }) {
   const modelProfiles = useAppStore((state) => state.modelProfiles);
   const addModelProfile = useAppStore((state) => state.addModelProfile);
@@ -86,6 +89,25 @@ export function ModelProfilePanel(props: {
           <Eraser size={16} /> 删除
         </button>
       </div>
+      {props.setModelImages && (
+        <details className="model-reference-picker">
+          <summary>
+            <span>模特参考图（可选）</span>
+            <small>{(props.modelImages?.length || 0) > 0 ? '已上传 1 张' : '未上传时使用文字档案'}</small>
+          </summary>
+          <div className="model-reference-picker-body">
+            <p>只参考模特的脸型、发型、肤色和体型，不复制参考图原本穿着的衣服。</p>
+            <ImagePicker
+              images={props.modelImages || []}
+              setImages={props.setModelImages}
+              max={1}
+              label="上传模特图片"
+              targetModule={props.modelReferenceTarget}
+              kind="model"
+            />
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -95,21 +117,26 @@ export function PromptTemplatePanel(props: {
   value: string;
   onApply: (value: string) => void;
   label?: string;
+  secondary?: { label: string; value: string; onApply: (value: string) => void };
 }) {
   const promptTemplates = useAppStore((state) => state.promptTemplates);
   const addPromptTemplate = useAppStore((state) => state.addPromptTemplate);
   const removePromptTemplate = useAppStore((state) => state.removePromptTemplate);
   const [templateName, setTemplateName] = React.useState('');
   const [selectedId, setSelectedId] = React.useState('');
+  const [targetPosition, setTargetPosition] = React.useState<'primary' | 'secondary'>('primary');
   const scopedTemplates = promptTemplates.filter((item) => item.scope === props.scope || item.scope === '通用业务指令');
   const selectedTemplate = scopedTemplates.find((item) => item.id === selectedId);
+  const activeTarget = targetPosition === 'secondary' && props.secondary
+    ? props.secondary
+    : { label: props.label || props.scope, value: props.value, onApply: props.onApply };
 
   const saveTemplate = () => {
-    const content = props.value.trim();
+    const content = activeTarget.value.trim();
     if (!content) return;
     const template: LocalPromptTemplate = {
       id: crypto.randomUUID(),
-      name: templateName.trim() || `${props.label || props.scope} ${new Date().toLocaleString()}`,
+      name: templateName.trim() || `${activeTarget.label} ${new Date().toLocaleString()}`,
       scope: props.scope,
       content,
       createdAt: Date.now()
@@ -123,6 +150,18 @@ export function PromptTemplatePanel(props: {
     <div className="prompt-template-library">
       <div className="profile-library-head">
         <strong>本地业务指令模板</strong>
+        {props.secondary && (
+          <label className="prompt-template-target" title="选择模板保存和套用的位置">
+            <select
+              aria-label="模板保存和套用位置"
+              value={targetPosition}
+              onChange={(event) => setTargetPosition(event.target.value as 'primary' | 'secondary')}
+            >
+              <option value="primary">目标：{props.label || '主要要求'}</option>
+              <option value="secondary">目标：{props.secondary.label}</option>
+            </select>
+          </label>
+        )}
         <span>{scopedTemplates.length} 条</span>
       </div>
       <div className="profile-library-row">
@@ -131,7 +170,7 @@ export function PromptTemplatePanel(props: {
           onChange={(event) => {
             const template = scopedTemplates.find((item) => item.id === event.target.value);
             setSelectedId(event.target.value);
-            if (template) props.onApply(template.content);
+            if (template) activeTarget.onApply(template.content);
           }}
         >
           <option value="">选择可复用指令</option>
@@ -139,13 +178,13 @@ export function PromptTemplatePanel(props: {
             <option key={template.id} value={template.id}>{template.scope} / {template.name}</option>
           ))}
         </select>
-        <button className="btn" type="button" disabled={!selectedTemplate} onClick={() => selectedTemplate && props.onApply(selectedTemplate.content)}>
+        <button className="btn" type="button" disabled={!selectedTemplate} onClick={() => selectedTemplate && activeTarget.onApply(selectedTemplate.content)}>
           <PackageCheck size={16} /> 套用
         </button>
       </div>
       <div className="profile-library-row">
-        <input value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder="保存为模板名称" />
-        <button className="btn" type="button" disabled={!props.value.trim()} onClick={saveTemplate}>
+        <input value={templateName} onChange={(event) => setTemplateName(event.target.value)} placeholder={`保存${activeTarget.label}模板名`} />
+        <button className="btn" type="button" disabled={!activeTarget.value.trim()} onClick={saveTemplate}>
           <Save size={16} /> 保存当前
         </button>
         <button className="btn ghost" type="button" disabled={!selectedTemplate} onClick={() => {
@@ -161,27 +200,25 @@ export function PromptTemplatePanel(props: {
 }
 
 export const REFERENCE_LABEL_SUGGESTIONS = ['正面', '背面', '侧面', '领口', '袖口', '裆部', '脚口', '面料', '印花', '吊牌'];
-export const COLORWAY_LABEL_SUGGESTIONS = ['花色1', '花色2', '花色3', '花色4', '浅色', '深色'];
 export const MODEL_LABEL_SUGGESTIONS = ['正脸', '半身', '全身', '发型', '肤色', '体型'];
 
-export type ImagePickerKind = 'colorway' | 'model';
-
-export function ImagePicker(props: { images: UploadedImage[]; setImages: (images: UploadedImage[]) => void; max?: number; label?: string; targetModule?: string; kind?: ImagePickerKind }) {
+export function ImagePicker(props: { images: UploadedImage[]; setImages: (images: UploadedImage[]) => void; max?: number; label?: string; targetModule?: string; kind?: 'model' }) {
   const max = props.max ?? 10;
   const gallery = useAppStore((state) => state.gallery);
   const pendingAssetUses = useAppStore((state) => state.pendingAssetUses);
   const consumePendingAssetUses = useAppStore((state) => state.consumePendingAssetUses);
   const targetModule = props.targetModule || props.label || '通用参考图';
-  const labelSuggestions = props.kind === 'colorway' ? COLORWAY_LABEL_SUGGESTIONS : props.kind === 'model' ? MODEL_LABEL_SUGGESTIONS : REFERENCE_LABEL_SUGGESTIONS;
-  const labelTitle = (idx: number) => (props.kind === 'model' ? '模特特征' : props.kind === 'colorway' ? `花色 ${idx + 1} 名称` : '角度/部位');
-  const labelPlaceholder = (idx: number) => (props.kind === 'model' ? '正脸/全身/发型...' : props.kind === 'colorway' ? `可选，默认作为花色 ${idx + 1}` : '正面/背面/侧面...');
+  const labelSuggestions = props.kind === 'model' ? MODEL_LABEL_SUGGESTIONS : REFERENCE_LABEL_SUGGESTIONS;
   const galleryImages = React.useMemo(
     () => gallery.filter((item) => item.type === 'image' && (item.dataUrl || item.filePath)).slice(0, 24),
     [gallery]
   );
   const [assetsOpen, setAssetsOpen] = React.useState(false);
   const setLimitedImages = (images: UploadedImage[]) => {
-    const deduped = images.filter((image, index, list) => list.findIndex((item) => item.dataUrl === image.dataUrl) === index);
+    const withDefaults = props.kind === 'model'
+      ? images.map((image) => ({ ...image, referenceLabel: image.referenceLabel?.trim() || '模特身份参考' }))
+      : images;
+    const deduped = withDefaults.filter((image, index, list) => list.findIndex((item) => item.dataUrl === image.dataUrl) === index);
     props.setImages(deduped.slice(-max));
   };
   const add = async () => {
@@ -237,23 +274,15 @@ export function ImagePicker(props: { images: UploadedImage[]; setImages: (images
               <img src={img.dataUrl} alt={img.filename} />
             </div>
             <div className="reference-card-body">
-              <div className="reference-card-name">
-                {idx + 1}. {img.filename}
-                {props.kind === 'colorway' && (
-                  <span style={{ marginLeft: '8px', padding: '1px 6px', borderRadius: '999px', background: '#eef2ff', color: '#3f4a6b', fontSize: '11px', whiteSpace: 'nowrap' }}>P{idx + 1} · 花色图</span>
-                )}
-                {props.kind === 'model' && (
-                  <span style={{ marginLeft: '8px', padding: '1px 6px', borderRadius: '999px', background: '#eef2ff', color: '#3f4a6b', fontSize: '11px', whiteSpace: 'nowrap' }}>模特图</span>
-                )}
-              </div>
+              <div className="reference-card-name">{idx + 1}. {img.filename}</div>
               <div className="reference-card-fields">
                 <div className="reference-card-field">
-                  <label>{labelTitle(idx)}</label>
+                  <label>{props.kind === 'model' ? '模特特征' : '角度/部位'}</label>
                   <input
                     type="text"
                     value={img.referenceLabel || ''}
                     onChange={(e) => updateImageField(img.id, 'referenceLabel', e.target.value)}
-                    placeholder={labelPlaceholder(idx)}
+                    placeholder={props.kind === 'model' ? '正脸/全身/发型...' : '正面/背面/侧面...'}
                   />
                 </div>
                 <div className="reference-card-field">
@@ -381,6 +410,29 @@ export function buildReferenceImageContext(images: UploadedImage[]): string {
   return result;
 }
 
+export function buildModelReferenceContext(modelImages?: UploadedImage[]): string {
+  if (!modelImages || modelImages.length === 0) {
+    return '\n\n模特使用规则：\n- 本次没有上传模特参考图，按文字模特档案生成符合所选人群段的模特。';
+  }
+  const items = modelImages.map((img, idx) => {
+    const label = img.referenceLabel?.trim() || '模特身份参考';
+    const note = img.referenceNote?.trim() || '未补充';
+    return `${idx + 1}. ${img.filename}；参考特征：${label}；备注：${note}`;
+  });
+  return `
+
+[MODEL REFERENCE IMAGE - IDENTITY ONLY]
+模特参考图：
+${items.join(' ')}
+
+严格角色隔离：
+- 商品参考图是服装颜色、图案、版型、面料和结构的唯一依据。
+- 模特参考图只控制脸型、发型、肤色、年龄感、体型和整体人物气质。
+- 严禁复制模特参考图里原本穿着的衣服、鞋帽、配饰、品牌、文字或背景。
+- 最终必须给模特换上商品参考图中的准确服装。
+- 最终人物必须符合文字模特档案所选人群段的真实身材比例、年龄感与得体姿势；如果模特参考图的人群段与文字档案不符，不得复制不符的体型和姿态。`;
+}
+
 export const LOGO_PLACEMENT_LABELS: Record<LogoPlacement, string> = {
   none: '不放置',
   top_left: '左上角',
@@ -503,6 +555,7 @@ export async function runImageGeneration(args: {
   settings: AppSettings;
   state: ReturnType<typeof useGenerateState>;
   images: UploadedImage[];
+  modelImages?: UploadedImage[];
   logo?: LogoAsset | null;
   prompt: string;
   ratio: Ratio;
@@ -526,9 +579,10 @@ export async function runImageGeneration(args: {
   args.state.setBusy(true);
   args.state.setError('');
   args.state.setMessage(args.message || '正在生成...');
-  const finalPrompt = withImageConstraints(args.prompt + buildReferenceImageContext(args.images) + buildLogoContext(args.logo || null), args.settings);
+  const modelContext = args.modelImages !== undefined ? buildModelReferenceContext(args.modelImages) : '';
+  const finalPrompt = withImageConstraints(args.prompt + buildReferenceImageContext(args.images) + modelContext + buildLogoContext(args.logo || null), args.settings);
   const targetSize = ratioToSize(args.ratio, args.settings.imageResolution);
-  const referenceImages = [...args.images.map((img) => img.dataUrl)];
+  const referenceImages = [...args.images.map((img) => img.dataUrl), ...(args.modelImages || []).map((img) => img.dataUrl)];
   if (args.logo?.dataUrl) referenceImages.push(args.logo.dataUrl);
   const res = await window.cloudatlas.generateImage({
     ...endpointPayload(endpoint),
@@ -626,6 +680,7 @@ export function ModuleShell(props: {
   message: string;
   prompt: string;
   images?: UploadedImage[];
+  modelImages?: UploadedImage[];
   logo?: LogoAsset | null;
   onGenerate: () => void;
   secondaryAction?: { label: string; onClick: () => void };
@@ -661,7 +716,7 @@ export function ModuleShell(props: {
         {props.message && <div className="alert ok">{props.message}</div>}
         <details className="prompt-details">
           <summary>查看当前生成指令</summary>
-          <PromptPreview prompt={withImageConstraints(props.prompt + buildReferenceImageContext(props.images || []) + buildLogoContext(props.logo || null), useAppStore.getState().settings)} />
+          <PromptPreview prompt={withImageConstraints(props.prompt + buildReferenceImageContext(props.images || []) + (props.modelImages !== undefined ? buildModelReferenceContext(props.modelImages) : '') + buildLogoContext(props.logo || null), useAppStore.getState().settings)} />
         </details>
       </section>
       <WorkbenchResultArea moduleName={props.moduleName} busy={props.busy} message={props.message} />

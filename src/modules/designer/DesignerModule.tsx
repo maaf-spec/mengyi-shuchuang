@@ -10,6 +10,7 @@ import {
   ModelProfilePanel,
   ModuleShell,
   buildLogoContext,
+  buildModelReferenceContext,
   buildReferenceImageContext,
   buildSizeChartContext,
   ratioOptions,
@@ -65,6 +66,7 @@ export function DesignerModule() {
   const state = useGenerateState();
   const [mode, setMode] = React.useState<DesignerMode>('extend');
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [modelImages, setModelImages] = React.useState<UploadedImage[]>([]);
   const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [ratio, setRatio] = React.useState<Ratio>('1:1');
   const [batchCount, setBatchCount] = React.useState('1');
@@ -91,6 +93,10 @@ export function DesignerModule() {
   };
   const [patternVariant, setPatternVariant] = React.useState('no_pattern');
   const [customPattern, setCustomPattern] = React.useState('');
+
+  // 模特参考图仅对延展设计的模特类任务生效（爆款延续/系列/灵感/穿搭），与 rar 版条件传递一致
+  const modelRelevant = mode === 'extend' && (task === 'expand' || task === 'series' || task === 'inspiration' || task === 'styling');
+  const effectiveModelImages = modelRelevant ? modelImages : undefined;
 
   const sizeChartContext = buildSizeChartContext(sizeColumns, sizeRows);
   const prompt = mode === 'extend'
@@ -128,7 +134,7 @@ export function DesignerModule() {
     const outputRatio: Ratio = isExtract ? '1:1' : ratio;
     const call = mode === 'extend' && task === 'extract11' ? window.cloudatlas.editImage : window.cloudatlas.generateImage;
     const targetSize = ratioToSize(outputRatio, settings.imageResolution);
-    const referenceImages = [...images.map((img) => img.dataUrl)];
+    const referenceImages = [...images.map((img) => img.dataUrl), ...(effectiveModelImages || []).map((img) => img.dataUrl)];
     if (logo?.dataUrl) referenceImages.push(logo.dataUrl);
 
     let successCount = 0;
@@ -137,7 +143,7 @@ export function DesignerModule() {
     for (let i = 0; i < total; i++) {
       state.setMessage(`正在生成 ${i + 1}/${total}...`);
       const variationPrompt = getBatchVariationPrompt(i, total);
-      const finalPrompt = withImageConstraints(prompt + variationPrompt + buildReferenceImageContext(images) + buildLogoContext(logo) + sizeChartContext, settings);
+      const finalPrompt = withImageConstraints(prompt + variationPrompt + buildReferenceImageContext(images) + (effectiveModelImages !== undefined ? buildModelReferenceContext(effectiveModelImages) : '') + buildLogoContext(logo) + sizeChartContext, settings);
       try {
         const res = await call({
           ...endpointPayload(endpoint),
@@ -190,7 +196,7 @@ export function DesignerModule() {
   };
 
   return (
-    <ModuleShell title="设计师" moduleName="设计师" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
+    <ModuleShell title="设计师" moduleName="设计师" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} modelImages={effectiveModelImages} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="设计师" />
       <LogoPicker logo={logo} setLogo={setLogo} />
       <div className="size-chart-section">
@@ -217,7 +223,7 @@ export function DesignerModule() {
         <>
           <SelectField label="任务" value={task} options={designerTasks} onChange={setTask} />
           <Field label="品类"><input value={category} onChange={(e) => setCategory(e.target.value)} /></Field>
-          <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
+          <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} modelImages={modelImages} setModelImages={setModelImages} modelReferenceTarget="设计师-模特参考" />
           <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} placeholder="仅对爆款延续、系列、灵感、搭配类任务生效；线稿/印花/制版图不会强行加入模特。" /></Field>
           <Field label="版型控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：延续原款廓形和松量，衣长、袖长、腰头与领口罗纹不变，只允许领口/袖口轻微变化。" /></Field>
           <Field label="设计细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：保留原款门襟、裆扣数量、印花位置和面料纹理，不新增尖锐或易脱落的小辅料。" /></Field>

@@ -137,8 +137,7 @@ export function FlatlayModule() {
         <textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：领口保持参考图的柔软包边，裆扣数量、袖口和印花位置不能变化。" />
       </Field>
       <Field label="补充要求"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
-      <PromptTemplatePanel scope="平铺精修" label="平铺细节" value={detailText} onApply={setDetailText} />
-      <PromptTemplatePanel scope="平铺精修" label="平铺补充" value={customPrompt} onApply={setCustomPrompt} />
+      <PromptTemplatePanel scope="平铺精修" label="细节锁定" value={detailText} onApply={setDetailText} secondary={{ label: '补充要求', value: customPrompt, onApply: setCustomPrompt }} />
     </ModuleShell>
   );
 }

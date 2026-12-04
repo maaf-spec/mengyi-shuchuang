@@ -11,6 +11,7 @@ export function RetouchModule() {
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [modelImages, setModelImages] = React.useState<UploadedImage[]>([]);
   const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('polish');
   const [ratio, setRatio] = React.useState<Ratio>('3:4');
@@ -35,6 +36,7 @@ export function RetouchModule() {
     settings,
     state,
     images,
+    modelImages,
     logo,
     prompt,
     ratio,
@@ -45,12 +47,12 @@ export function RetouchModule() {
   });
 
   return (
-    <ModuleShell title="修图工作室" moduleName="修图工作室" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
+    <ModuleShell title="修图工作室" moduleName="修图工作室" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} modelImages={modelImages} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="修图工作室" />
       <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="修图模式" value={mode} options={retouchModes} onChange={setMode} />
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
-      <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
+      <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} modelImages={modelImages} setModelImages={setModelImages} modelReferenceTarget="修图工作室-模特参考" />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} /></Field>
       <Field label="动作控制"><input value={poseText} onChange={(e) => setPoseText(e.target.value)} placeholder="例如：成人自然站姿、居家放松坐姿、儿童成套站立、青少年慢走动态" /></Field>
       <Field label="表情控制"><input value={expressionText} onChange={(e) => setExpressionText(e.target.value)} placeholder="例如：自然微笑、好奇观察、放松平静" /></Field>

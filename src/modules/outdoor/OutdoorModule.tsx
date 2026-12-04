@@ -11,6 +11,7 @@ export function OutdoorModule() {
   const addGalleryItem = useAppStore((state) => state.addGalleryItem);
   const state = useGenerateState();
   const [images, setImages] = React.useState<UploadedImage[]>([]);
+  const [modelImages, setModelImages] = React.useState<UploadedImage[]>([]);
   const [logo, setLogo] = React.useState<LogoAsset | null>(null);
   const [mode, setMode] = React.useState('single');
   const [scene, setScene] = React.useState('street');
@@ -37,6 +38,7 @@ export function OutdoorModule() {
     settings,
     state,
     images,
+    modelImages,
     logo,
     prompt,
     ratio,
@@ -47,7 +49,7 @@ export function OutdoorModule() {
   });
 
   return (
-    <ModuleShell title="室外拍摄" moduleName="室外拍摄" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} logo={logo}>
+    <ModuleShell title="室外拍摄" moduleName="室外拍摄" busy={state.busy} error={state.error} message={state.message} onGenerate={generate} prompt={prompt} images={images} modelImages={modelImages} logo={logo}>
       <ImagePicker images={images} setImages={setImages} targetModule="室外拍摄" />
       <LogoPicker logo={logo} setLogo={setLogo} />
       <SelectField label="生成模式" value={mode} options={outdoorShotModes} onChange={setMode} />
@@ -55,13 +57,12 @@ export function OutdoorModule() {
       <SelectField label="户外场景" value={scene} options={outdoorSceneOptions} onChange={setScene} />
       <SelectField label="真人感逻辑" value={realism} options={realismOptions} onChange={setRealism} />
       <SelectField label="比例" value={ratio} options={ratioOptions()} onChange={setRatio} />
-      <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} />
+      <ModelProfilePanel modelProfile={modelProfile} setModelProfile={setModelProfile} fitText={fitText} setFitText={setFitText} modelImages={modelImages} setModelImages={setModelImages} modelReferenceTarget="室外拍摄-模特参考" />
       <Field label="模特参数"><textarea value={modelProfile} onChange={(e) => setModelProfile(e.target.value)} /></Field>
       <Field label="版型穿着控制"><textarea value={fitText} onChange={(e) => setFitText(e.target.value)} placeholder="例如：户外动作只允许自然轻微摆动，裤长、衣长、腰头和宽松活动量不能变化。" /></Field>
       <Field label="服装细节锁定"><textarea value={detailText} onChange={(e) => setDetailText(e.target.value)} placeholder="例如：保持原图面料光泽、图案大小、口袋位置和衣摆长度。" /></Field>
       <Field label="附加 AI 指令"><textarea value={customPrompt} onChange={(e) => setCustomPrompt(e.target.value)} /></Field>
-      <PromptTemplatePanel scope="室外拍摄" label="室外细节" value={detailText} onApply={setDetailText} />
-      <PromptTemplatePanel scope="室外拍摄" label="室外补充" value={customPrompt} onApply={setCustomPrompt} />
+      <PromptTemplatePanel scope="室外拍摄" label="服装细节锁定" value={detailText} onApply={setDetailText} secondary={{ label: '附加 AI 指令', value: customPrompt, onApply: setCustomPrompt }} />
     </ModuleShell>
   );
 }

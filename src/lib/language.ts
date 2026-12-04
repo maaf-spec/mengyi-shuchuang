@@ -13,7 +13,7 @@ export interface UiLanguageOption {
 
 export const UI_LANGUAGE_OPTIONS: UiLanguageOption[] = [
   { value: 'zh-Hans', label: '简体中文', promptName: 'Simplified Chinese' },
-  { value: 'zh-Hant', label: '繁體中文', promptName: 'Traditional Chinese' },
+  { value: 'zh-Hant', label: '繁体中文', promptName: 'Traditional Chinese' },
   { value: 'en', label: '英语', promptName: 'English' },
   { value: 'ja', label: '日语', promptName: 'Japanese' },
   { value: 'ko', label: '韩语', promptName: 'Korean' },
@@ -27,7 +27,7 @@ export const UI_LANGUAGE_OPTIONS: UiLanguageOption[] = [
   { value: 'vi', label: '越南语', promptName: 'Vietnamese' },
   { value: 'id', label: '印度尼西亚语', promptName: 'Indonesian' },
   { value: 'ms', label: '马来语', promptName: 'Malay' },
-  { value: 'bilingual', label: '中英双语', promptName: 'Chinese primary + English subtitle' },
+  { value: 'bilingual', label: '中英双语', promptName: 'Simplified Chinese primary with English subtitle' },
   { value: 'custom', label: '自定义语言' }
 ];
 
@@ -36,15 +36,15 @@ export const DEFAULT_UI_LANGUAGE = 'zh-Hans';
 export function uiLanguageLabel(language: string, customLanguage?: string): string {
   if (language === 'custom') {
     const custom = customLanguage?.trim();
-    return custom ? `自定义语言（${custom}）` : '自定义语言';
+    return custom ? `自定义：${custom}` : '自定义语言（未填写）';
   }
   return UI_LANGUAGE_OPTIONS.find((item) => item.value === language)?.label || '简体中文';
 }
 
-/** 把全局语言 id 解析为提示词使用的语言名；custom 用自填文本，未填时回落简体中文。 */
+/** 把全局语言 id 解析为提示词使用的语言名；custom 用自填文本（折叠空白、截断 80 字），未填时回落简体中文。 */
 export function resolvePromptLanguage(language: string, customLanguage?: string): string {
   if (language === 'custom') {
-    return customLanguage?.trim() || 'Simplified Chinese';
+    return customLanguage?.trim().replace(/\s+/g, ' ').slice(0, 80) || 'Simplified Chinese';
   }
   return UI_LANGUAGE_OPTIONS.find((item) => item.value === language)?.promptName || 'Simplified Chinese';
 }

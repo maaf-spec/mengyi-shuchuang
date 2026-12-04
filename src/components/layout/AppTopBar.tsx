@@ -48,11 +48,10 @@ export function AppTopBar(props: AppTopBarProps) {
       </nav>
       <div className="topbar-status">
         <span>{modules.find((item) => item.id === props.active)?.label || '模块'}</span>
-        <label className="topbar-language">
+        <label className="topbar-language" title="控制全项目生成文案、图片文字和视频字幕的语言">
           <span className="topbar-language-label">语言</span>
           <select
             value={uiLanguage}
-            title="全局生成语言（详情页、主图设计等模块共用）"
             onChange={(event) => setUiLanguage(event.target.value)}
           >
             {UI_LANGUAGE_OPTIONS.map((item) => (
@@ -62,8 +61,8 @@ export function AppTopBar(props: AppTopBarProps) {
           {uiLanguage === 'custom' && (
             <input
               value={uiLanguageCustom}
-              placeholder="输入语言名"
-              title="自定义语言名（原文写入生成提示词）"
+              placeholder="输入语言"
+              aria-label="自定义生成语言"
               onChange={(event) => setUiLanguageCustom(event.target.value)}
             />
           )}
